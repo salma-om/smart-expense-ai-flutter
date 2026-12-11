@@ -1,0 +1,304 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/budget_status.dart';
+import '../../models/category_total.dart';
+import '../../models/expense.dart';
+import '../../providers/expense_provider.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/dashboard_helpers.dart';
+import '../../widgets/dashboard/budget_alert.dart';
+import '../../widgets/dashboard/budget_card.dart';
+import '../../widgets/dashboard/category_item.dart';
+import '../../widgets/dashboard/month_selector.dart';
+import '../../widgets/dashboard/recent_expenses.dart';
+import '../../widgets/dashboard/summary_card.dart';
+
+/// Tableau de bord du mois choisi : affichage seul, tout vient du provider.
+class DashboardScreen extends StatefulWidget {
+  final VoidCallback? onSeeAllCategories; // vers Statistiques
+  final VoidCallback? onOpenSettings; // vers Paramètres
+  final VoidCallback? onSeeAllExpenses; // vers Dépenses
+
+  const DashboardScreen({
+    super.key,
+    this.onSeeAllCategories,
+    this.onOpenSettings,
+    this.onSeeAllExpenses,
+  });
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  late String _monthKey; // « 2026-12 » : seul état local
+
+  @override
+  void initState() {
+    super.initState();
+    _monthKey = ExpenseProvider.monthKeyOf(DateTime.now());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ExpenseProvider provider = context.watch<ExpenseProvider>();
+
+    // Valeurs du mois, calculées par le provider.
+    final String month = _monthKey;
+    final String monthLabel = DashboardHelpers.monthLabel(month);
+    final double budget = provider.budgetFor(month);
+    final double spent = provider.spentIn(month);
+    final double remaining = provider.remaining(month);
+    final double ratio = provider.percentUsed(month);
+    final double overspend = provider.overspendAmount(month);
+    final BudgetStatus status = provider.statusFor(month);
+    final int daysLeft = provider.daysLeftInMonth(month);
+    final List<CategoryTotal> categories = provider.byCategory(month);
+    final List<Expense> recent = provider.recentIn(month);
+    final ({String title, String message}) advice = _advice(
+      status,
+      remaining,
+      overspend,
+      daysLeft,
+    );
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text(
+                    'Tableau de bord',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Mois et année.
+                  MonthSelector(
+                    monthKey: month,
+                    onChanged: (String key) =>
+                        setState(() => _monthKey = key),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Budget du mois.
+                  BudgetCard(
+                    monthLabel: monthLabel,
+                    budget: budget,
+                    spent: spent,
+                    remaining: remaining,
+                    ratio: ratio,
+                    hasBudget: provider.hasBudget(month),
+                    status: status,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Quatre tuiles : total, reste, nombre de dépenses, reste/jour.
+                  SummaryCard(
+                    tiles: <StatTile>[
+                      StatTile(
+                        icon: Icons.south_east_rounded,
+                        color: AppColors.red,
+                        label: 'Total dépensé',
+                        value: DashboardHelpers.formatMad(
+                          spent,
+                          withSuffix: false,
+                        ),
+                        suffix: 'MAD',
+                      ),
+                      StatTile(
+                        icon: remaining < 0
+                            ? Icons.warning_amber_rounded
+                            : Icons.savings_rounded,
+                        color: remaining < 0 ? AppColors.red : AppColors.green,
+                        label: 'Reste estimé',
+                        value: DashboardHelpers.formatMad(
+                          remaining,
+                          withSuffix: false,
+                        ),
+                        suffix: 'MAD',
+                      ),
+                      StatTile(
+                        icon: Icons.receipt_long_rounded,
+                        color: const Color(0xFF6A88AA),
+                        label: 'Dépenses',
+                        value: '${provider.inMonth(month).length}',
+                        suffix: 'ce mois',
+                      ),
+                      StatTile(
+                        icon: Icons.savings_rounded,
+                        color: AppColors.green,
+                        label: daysLeft > 0
+                            ? 'Reste par jour'
+                            : 'Reste en fin de mois',
+                        value: daysLeft > 0
+                            ? DashboardHelpers.formatMad(
+                                provider.dailyEstimate(month),
+                                withSuffix: false,
+                              )
+                            : '—',
+                        suffix: daysLeft > 0 ? 'MAD' : null,
+                      ),
+                    ],
+                  ),
+
+                  // Alerte seulement si le budget est dépassé.
+                  if (status == BudgetStatus.over) ...<Widget>[
+                    const SizedBox(height: 12),
+                    BudgetAlertBanner(overspend: overspend, budget: budget),
+                  ],
+
+                  // Conseil (sert aussi d'état vide).
+                  const SizedBox(height: 12),
+                  _AdviceCard(
+                    status: status,
+                    title: advice.title,
+                    message: advice.message,
+                    onAction: status == BudgetStatus.noBudget
+                        ? widget.onOpenSettings
+                        : null,
+                  ),
+
+                  // Catégories du mois.
+                  TopCategoriesCard(
+                    categories: categories,
+                    total: spent,
+                    monthLabel: monthLabel,
+                    onSeeAll: widget.onSeeAllCategories,
+                  ),
+
+                  // Dernières dépenses du mois.
+                  RecentExpensesCard(
+                    expenses: recent,
+                    monthLabel: monthLabel,
+                    onSeeAll: widget.onSeeAllExpenses,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Conseil affiché sous les tuiles, selon le statut du budget.
+  ({String title, String message}) _advice(
+    BudgetStatus status,
+    double remaining,
+    double overspend,
+    int daysLeft,
+  ) {
+    final String rest = DashboardHelpers.formatMad(remaining);
+
+    return switch (status) {
+      BudgetStatus.noBudget => (
+        title: 'Commence par un budget',
+        message: 'Définis une limite mensuelle pour suivre tes dépenses.',
+      ),
+      BudgetStatus.over => (
+        title: 'Budget dépassé',
+        message: 'Dépassement de ${DashboardHelpers.formatMad(overspend)}.',
+      ),
+      BudgetStatus.warning => (
+        title: 'Attention à la fin du mois',
+        message: daysLeft > 0
+            ? 'Il reste $rest pour $daysLeft jours.'
+            : 'Il restait $rest à la clôture.',
+      ),
+      BudgetStatus.safe => (
+        title: daysLeft > 0 ? 'Tu es sur la bonne voie' : 'Mois clôturé',
+        message: daysLeft > 0
+            ? 'Il reste $rest pour $daysLeft jours.'
+            : 'Reste final : $rest.',
+      ),
+    };
+  }
+}
+
+/// Carte conseil : la couleur de fond suit le statut du budget.
+class _AdviceCard extends StatelessWidget {
+  final BudgetStatus status;
+  final String title;
+  final String message;
+  final VoidCallback? onAction;
+
+  const _AdviceCard({
+    required this.status,
+    required this.title,
+    required this.message,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = switch (status) {
+      BudgetStatus.noBudget => AppColors.blue,
+      BudgetStatus.safe => AppColors.green,
+      BudgetStatus.warning => AppColors.orange,
+      BudgetStatus.over => AppColors.red,
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: accent.withAlpha(12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withAlpha(45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            message,
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.5,
+              color: Color(0xFF627594),
+            ),
+          ),
+          if (onAction != null) ...<Widget>[
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: onAction,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                backgroundColor: AppColors.blue,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: const Text('Définir un budget'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

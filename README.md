@@ -9,7 +9,7 @@
 
 SmartExpense AI est une application mobile multiplateforme développée avec Flutter pour suivre les dépenses personnelles d’un étudiant, en dirhams marocains (MAD).
 
-L’application utilise exclusivement des données de démonstration fictives. Elle ne demande ni ne stocke de véritable identifiant bancaire ou de donnée financière sensible.
+L’application fonctionne sans aucune donnée fictive : les dépenses et budgets sont saisis par l’utilisateur et gardés uniquement en mémoire. Elle ne demande ni ne stocke de véritable identifiant bancaire ou de donnée financière sensible.
 
 ## Écrans
 
@@ -40,9 +40,11 @@ L’application affiche explicitement la règle utilisée ainsi que la mention *
 ### Organisation des dossiers
 
 - `lib/models/` — Modèles de données
+- `lib/providers/` — Source unique de vérité (ExpenseProvider)
 - `lib/screens/` — Écrans de l’application
 - `lib/widgets/` — Widgets réutilisables
-- `lib/data/` — Données de démonstration
+- `lib/utils/` — Aides de calcul et de formatage
+- `lib/theme/` — Thème et couleurs (Material 3)
 - `lib/main.dart` — Point d’entrée de l’application
 
 ### Gestion d’état
