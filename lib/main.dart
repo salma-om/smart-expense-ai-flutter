@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,21 +9,30 @@ import 'screens/expenses/expenses_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/statistics/statistics_screen.dart';
 import 'theme/app_theme.dart';
+=======
+
+import 'package:flutter/material.dart';
+import 'screens/add_expense_screen.dart';
+>>>>>>> origin/feature/initial-app
 
 void main() {
   runApp(const SmartExpenseApp());
 }
 
+<<<<<<< HEAD
 /// Racine de l'application : expose [ExpenseProvider] à tout l'arbre via
 /// ChangeNotifierProvider, pour que le dashboard se mette à jour
 /// automatiquement quand les autres écrans modifient les données.
 ///
 /// Le provider démarre VIDE : aucune donnée fictive, tout vient de la saisie.
+=======
+>>>>>>> origin/feature/initial-app
 class SmartExpenseApp extends StatelessWidget {
   const SmartExpenseApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+<<<<<<< HEAD
     return ChangeNotifierProvider<ExpenseProvider>(
       create: (BuildContext context) => ExpenseProvider(),
       child: MaterialApp(
@@ -254,6 +264,18 @@ class _BottomBar extends StatelessWidget {
           ),
         ),
       ),
+=======
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'SmartExpense AI',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.indigo,
+        ),
+        useMaterial3: true,
+      ),
+      home: const AddExpenseScreen(),
+>>>>>>> origin/feature/initial-app
     );
   }
 }

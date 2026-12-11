@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /// Modèle d'une dépense.
 /// Aucune logique métier ici : uniquement les données et copyWith.
 class Expense {
@@ -8,12 +9,23 @@ class Expense {
   final String category;
 
   const Expense({
+=======
+class Expense {
+  final String id;
+  final String description;
+  final double amountMad;
+  final DateTime date;
+  final String category;
+
+  Expense({
+>>>>>>> origin/feature/initial-app
     required this.id,
     required this.description,
     required this.amountMad,
     required this.date,
     required this.category,
   });
+<<<<<<< HEAD
 
   /// Retourne une copie en remplaçant uniquement les champs fournis.
   Expense copyWith({
@@ -36,3 +48,6 @@ class Expense {
   String toString() =>
       'Expense($id, $description, $amountMad MAD, $category, $date)';
 }
+=======
+}
+>>>>>>> origin/feature/initial-app
