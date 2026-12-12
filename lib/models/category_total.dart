@@ -1,18 +1,18 @@
-/// Agrégat d'une catégorie pour un mois donné.
-/// Calculé exclusivement par le provider : les widgets ne font aucun calcul.
 class CategoryTotal {
-  /// Nom de la catégorie (ex. « Alimentation »).
   final String category;
-
-  /// Montant total dépensé dans cette catégorie.
   final double amountMad;
-
-  /// Part dans le total des dépenses du mois, entre 0 et 1.
   final double share;
+  final int percent;
 
   const CategoryTotal({
     required this.category,
     required this.amountMad,
     required this.share,
+    this.percent = 0,
   });
+
+  String get percentText {
+    if (percent == 0 && amountMad > 0) return '<1 %';
+    return '$percent %';
+  }
 }

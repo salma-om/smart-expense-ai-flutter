@@ -1,124 +1,184 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../models/expense.dart';
+import '../data/categories.dart';
 import '../data/category_rules.dart';
+import '../models/expense.dart';
+import '../providers/expense_provider.dart';
+import '../theme/app_theme.dart';
+import '../utils/dashboard_helpers.dart';
+import '../widgets/app_top_bar.dart';
 
+
+
+/// Le formulaire écrit dans le provider partagé : le tableau de bord et la
+/// page « Mes dépenses » se mettent à jour tout seuls (notifyListeners).
 class AddExpenseScreen extends StatefulWidget {
-  const AddExpenseScreen({super.key});
+  /// Dépense à modifier (null = nouvelle dépense).
+  final Expense? expense;
+
+  const AddExpenseScreen({super.key, this.expense});
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
 }
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
-
   // Contrôleurs des champs de saisie.
-  final TextEditingController descriptionController =
-      TextEditingController();
-
-  final TextEditingController amountController =
-      TextEditingController();
+  final TextEditingController descriptionController = TextEditingController();
+  final TextEditingController amountController = TextEditingController();
 
   // Date choisie par défaut : aujourd'hui.
   DateTime selectedDate = DateTime.now();
 
-  // Catégorie actuellement sélectionnée.
+  // Catégorie retenue (celle qui sera enregistrée).
   String? selectedCategory;
 
-  // Indique si l'utilisateur a choisi lui-même la catégorie.
+  // Résultat de la simulation par mots-clés (indépendant du choix manuel).
+  String? suggestedCategory;
+
+  // Vrai si l'utilisateur a choisi la catégorie lui-même.
   bool isManualCategory = false;
 
-  // Liste des catégories disponibles.
-    // Les catégories sont récupérées automatiquement depuis le dictionnaire.
-// Set permet d'éviter les doublons.
-final List<String> categories = {
-  ...categoryRules.map((rule) => rule.category),
-  'Autres',
-}.toList();
-  // Liste temporaire des dépenses ajoutées.
-  final List<Expense> expenses = [];
+  // Message d'erreur affiché sous les champs (null = pas d'erreur).
+  String? errorMessage;
+
+  // Liste des catégories (source unique, partagée avec le filtre).
+  final List<String> categories = kCategories;
+
+  /// Mode modification (une dépense a été fournie).
+  bool get isEditing => widget.expense != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Mode modification : pré-remplir avec la dépense existante.
+    final Expense? expense = widget.expense;
+    if (expense != null) {
+      descriptionController.text = expense.description;
+      amountController.text =
+          expense.amountMad.toStringAsFixed(2).replaceAll('.', ',');
+      selectedDate = expense.date;
+      // Catégorie enregistrée : pré-remplie si elle est reconnue.
+      selectedCategory = categories.contains(expense.category)
+          ? expense.category
+          : null;
+      // Simulation affichée pour la description existante. Modifier la
+      // description mettra aussi la catégorie à jour (comme à l'ajout).
+      suggestedCategory = suggestCategory(expense.description);
+      isManualCategory = false;
+    }
+  }
 
   // ==============================
-  // ENREGISTRER UNE DEPENSE
+  // ENREGISTRER (ajout ou modification)
   // ==============================
   void _saveExpense() {
-
-    final description = descriptionController.text.trim();
+    final String description = descriptionController.text.trim();
 
     // Accepte 25.50 ou 25,50.
-    final amountText = amountController.text
-        .trim()
-        .replaceAll(',', '.');
+    final double? amount =
+        double.tryParse(amountController.text.trim().replaceAll(',', '.'));
 
-    final amount = double.tryParse(amountText);
-
-    // Vérifier la description.
+    // Validation, comme dans la maquette HTML.
+    String? error;
     if (description.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Veuillez saisir une description.'),
-        ),
-      );
+      error = 'La description est obligatoire.';
+    } else if (amount == null || amount <= 0) {
+      error = 'Montant strictement positif requis (ex. 25,50).';
+    } else if (selectedCategory == null) {
+      error = 'Choisis une catégorie.';
+    }
+    if (error != null) {
+      setState(() => errorMessage = error);
       return;
     }
 
-    // Vérifier le montant.
-    if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Le montant doit être supérieur à zéro.'),
+    final ExpenseProvider provider = context.read<ExpenseProvider>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final NavigatorState navigator = Navigator.of(context);
+
+    if (isEditing) {
+      // Remplace la dépense : la liste et le dashboard se rafraîchissent.
+      provider.update(
+        widget.expense!.id!,
+        Expense(
+          description: description,
+          amountMad: amount!,
+          date: selectedDate,
+          category: selectedCategory!,
         ),
       );
-      return;
-    }
-
-    // Vérifier la catégorie.
-    if (selectedCategory == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Veuillez choisir une catégorie.'),
-        ),
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Modifications enregistrées.')),
       );
-      return;
+    } else {
+      provider.add(Expense(
+        description: description,
+        amountMad: amount!,
+        date: selectedDate,
+        category: selectedCategory!,
+      ));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Dépense ajoutée.')),
+      );
     }
 
-    // Créer l'objet Expense.
-    final newExpense = Expense(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      description: description,
-      amountMad: amount,
-      date: selectedDate,
-      category: selectedCategory!,
-    );
+    // Retour à la page précédente (liste des dépenses ou dashboard).
+    navigator.pop();
+  }
 
-    // Ajouter la dépense à la liste.
-    setState(() {
-      expenses.add(newExpense);
+  // ==============================
+  // SUPPRIMER (mode modification)
+  // ==============================
+  Future<void> _confirmDelete() async {
+    final Expense? expense = widget.expense;
+    if (expense == null) return;
 
-      // Réinitialiser les champs.
-      descriptionController.clear();
-      amountController.clear();
-
-      selectedCategory = null;
-      selectedDate = DateTime.now();
-
-      isManualCategory = false;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Dépense ajoutée avec succès !'),
-        backgroundColor: Colors.green,
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
+        title: const Text('Supprimer la dépense ?'),
+        content: Text(
+          '« ${expense.description} » · '
+          '${DashboardHelpers.formatMad(expense.amountMad)}. '
+          'Cette suppression est définitive et les totaux seront recalculés.',
+          style: const TextStyle(
+            fontSize: 12,
+            height: 1.7,
+            color: AppColors.muted,
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+            child: const Text('Supprimer'),
+          ),
+        ],
       ),
     );
+
+    if (confirmed != true) return;
+    if (!mounted) return;
+
+    context.read<ExpenseProvider>().deleteExpense(expense.id!);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Dépense supprimée.')),
+    );
+    Navigator.of(context).pop();
   }
 
   // ==============================
   // CHOISIR UNE DATE
   // ==============================
   Future<void> _selectDate() async {
-
     final DateTime? date = await showDatePicker(
       context: context,
       initialDate: selectedDate,
@@ -140,8 +200,229 @@ final List<String> categories = {
   void dispose() {
     descriptionController.dispose();
     amountController.dispose();
-
     super.dispose();
+  }
+
+  // ==============================
+  // PIÈCES D'INTERFACE
+  // ==============================
+
+  /// Bordure commune aux champs (style maquette).
+  OutlineInputBorder _border([Color color = const Color(0xFFDCE3F0)]) {
+    return OutlineInputBorder(
+      borderRadius: BorderRadius.circular(11),
+      borderSide: BorderSide(color: color),
+    );
+  }
+
+  InputDecoration _input(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF8492A9)),
+      isDense: true,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: _border(),
+      enabledBorder: _border(),
+      focusedBorder: _border(const Color(0xFF7E9CFF)),
+    );
+  }
+
+  /// Libellé 11 px au-dessus d'un champ.
+  Widget _label(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: AppColors.ink,
+      ),
+    );
+  }
+
+  /// Bouton retour (coin droit du titre).
+  Widget _backButton() {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => Navigator.of(context).maybePop(),
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: const Icon(
+            Icons.arrow_back_rounded,
+            size: 18,
+            color: AppColors.ink,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Champ date au format jj/mm/aaaa (sélecteur natif au tap).
+  Widget _dateField() {
+    final String day = selectedDate.day.toString().padLeft(2, '0');
+    final String month = selectedDate.month.toString().padLeft(2, '0');
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(11),
+      onTap: _selectDate,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: const Color(0xFFDCE3F0)),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                '$day/$month/${selectedDate.year}',
+                style: const TextStyle(fontSize: 12, color: AppColors.ink),
+              ),
+            ),
+            const Icon(
+              Icons.calendar_month_rounded,
+              size: 18,
+              color: Color(0xFF8492A9),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Carte de suggestion : catégorie proposée par les mots-clés.
+  /// Recalculée à chaque frappe, en ajout COMME en modification.
+  Widget _suggestionCard() {
+    final String heading = suggestedCategory ?? 'Aucune règle reconnue';
+
+    String message;
+    if (suggestedCategory != null) {
+      message = isManualCategory
+          ? 'Suggestion : $suggestedCategory'
+          : 'Suggestion automatique : $suggestedCategory';
+    } else if (selectedCategory != null) {
+      message = 'Aucune règle reconnue. Catégorie retenue : $selectedCategory.';
+    } else {
+      message = 'Saisis « Taxi », « Restaurant » ou « Livre » pour obtenir une '
+          'suggestion. Sinon, choisis une catégorie manuellement.';
+    }
+
+    // La suggestion n'est pas la catégorie retenue : bouton pour l'appliquer.
+    final bool canApplySuggested =
+        suggestedCategory != null && selectedCategory != suggestedCategory;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDF2FF),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFD5E0FC)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // En-tête retiré à la demande de l'utilisateur.
+          Text(
+            heading,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            message,
+            style: const TextStyle(
+              fontSize: 11,
+              height: 1.7,
+              color: Color(0xFF627594),
+            ),
+          ),
+          if (canApplySuggested) ...<Widget>[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  selectedCategory = suggestedCategory;
+                  isManualCategory = false;
+                });
+              },
+              icon: const Icon(Icons.check_rounded, size: 16),
+              label: const Text('Utiliser cette catégorie'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.blue,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFD5E0FC)),
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                textStyle: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Liste déroulante « Catégorie retenue ».
+  Widget _categoryField() {
+    return InputDecorator(
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: _border(),
+        enabledBorder: _border(),
+        focusedBorder: _border(const Color(0xFF7E9CFF)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: selectedCategory,
+          isExpanded: true,
+          hint: const Text(
+            'Choisir une catégorie',
+            style: TextStyle(fontSize: 12, color: Color(0xFF8492A9)),
+          ),
+          items: categories.map((String category) {
+            return DropdownMenuItem<String>(
+              value: category,
+              child: Text(
+                category,
+                style: const TextStyle(fontSize: 12, color: AppColors.ink),
+              ),
+            );
+          }).toList(),
+          onChanged: (String? value) {
+            setState(() {
+              selectedCategory = value;
+              isManualCategory = true;
+              errorMessage = null;
+            });
+          },
+        ),
+      ),
+    );
   }
 
   // ==============================
@@ -149,263 +430,253 @@ final List<String> categories = {
   // ==============================
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-
-      appBar: AppBar(
-        title: const Text('Ajouter une dépense'),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
-      ),
-
-      body: SingleChildScrollView(
-
-        padding: const EdgeInsets.all(20),
-
-        child: Column(
-
-          crossAxisAlignment: CrossAxisAlignment.start,
-
-          children: [
-
-            const Text(
-              'Nouvelle dépense',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            // ==============================
-            // DESCRIPTION
-            // ==============================
-
-            const Text('Description'),
-
-            const SizedBox(height: 8),
-
-            TextField(
-
-              controller: descriptionController,
-
-              // Détection automatique de la catégorie.
-              onChanged: (value) {
-
-                if (!isManualCategory) {
-
-                  setState(() {
-                    selectedCategory = suggestCategory(value);
-                  });
-
-                }
-              },
-
-              decoration: const InputDecoration(
-                hintText: 'Exemple : Taxi vers ENIAD',
-                prefixIcon: Icon(Icons.description),
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // ==============================
-            // MONTANT
-            // ==============================
-
-            const Text('Montant (MAD)'),
-
-            const SizedBox(height: 8),
-
-            TextField(
-
-              controller: amountController,
-
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-
-              decoration: const InputDecoration(
-                hintText: 'Exemple : 25.00',
-                prefixIcon: Icon(Icons.payments),
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // ==============================
-            // DATE
-            // ==============================
-
-            const Text('Date de la dépense'),
-
-            const SizedBox(height: 8),
-
-            OutlinedButton.icon(
-
-              onPressed: _selectDate,
-
-              icon: const Icon(Icons.calendar_month),
-
-              label: Text(
-                '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // ==============================
-            // CATEGORIE
-            // ==============================
-
-            const Text('Catégorie'),
-
-            const SizedBox(height: 8),
-
-          DropdownButtonFormField<String>(
-  value: selectedCategory,
-
-  decoration: const InputDecoration(
-    border: OutlineInputBorder(),
-    prefixIcon: Icon(Icons.category),
-    hintText: 'Choisir une catégorie',
-  ),
-
-  items: categories.map((category) {
-    return DropdownMenuItem<String>(
-      value: category,
-      child: Text(category),
-    );
-  }).toList(),
-
-  onChanged: (value) {
-    setState(() {
-      selectedCategory = value;
-      isManualCategory = true;
-    });
-  },
-),
-
-            const SizedBox(height: 10),
-
-            // Information sur la suggestion automatique.
-            Row(
-              children: [
-
-                const Icon(
-                  Icons.auto_awesome,
-                  color: Colors.indigo,
-                  size: 18,
+      // Barre de marque commune à toutes les pages.
+      appBar: const AppTopBar(),
+      body: SafeArea(
+        // La barre du haut gère déjà la zone de statut.
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+              children: <Widget>[
+                // En-tête : titre + sous-titre + retour.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            isEditing
+                                ? 'Modifier la dépense'
+                                : 'Nouvelle dépense',
+                            style: const TextStyle(
+                              fontSize: 27,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -1,
+                              height: 1.2,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            isEditing
+                                ? 'Corrige les informations et enregistre.'
+                                : 'Quelques détails, et tout se met à jour.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _backButton(),
+                  ],
                 ),
+                const SizedBox(height: 18),
 
-                const SizedBox(width: 8),
+                // Champs principaux dans une carte blanche.
+                Container(
+                  padding: const EdgeInsets.all(17),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      _label('Description'),
+                      const SizedBox(height: 6),
 
-                Expanded(
-                  child: Text(
-                    isManualCategory
-                        ? 'Catégorie choisie manuellement.'
-                        : selectedCategory != null
-                            ? 'Suggestion automatique : $selectedCategory'
-                            : 'Aucune suggestion. Choisissez une catégorie.',
-                    style: const TextStyle(
-                      color: Colors.indigo,
-                      fontSize: 13,
+                      // Description : la simulation et la catégorie suivent.
+                      TextField(
+                        controller: descriptionController,
+                        onChanged: (String value) {
+                          setState(() {
+                            // La simulation est TOUJOURS recalculée.
+                            suggestedCategory = suggestCategory(value);
+                            // Catégorie mise à jour automatiquement, sauf si
+                            // l'utilisateur l'a choisie manuellement.
+                            if (!isManualCategory) {
+                              selectedCategory = suggestedCategory;
+                            }
+                            errorMessage = null;
+                          });
+                        },
+                        decoration: _input('Ex. Bus vers ENIAD'),
+                      ),
+                      const SizedBox(height: 17),
+
+                      _label('Montant en MAD'),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => setState(() => errorMessage = null),
+                        decoration: _input('Ex. 25,50'),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Montant strictement positif, deux décimales maximum.',
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.6,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 17),
+
+                      _label('Date de la dépense'),
+                      const SizedBox(height: 6),
+                      _dateField(),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // Suggestion de catégorie.
+                _suggestionCard(),
+                const SizedBox(height: 16),
+
+                _label('Catégorie retenue'),
+                const SizedBox(height: 6),
+                _categoryField(),
+
+                // Note de catégorie manuelle (ajout ET modification).
+                if (isManualCategory) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF6E7),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: const Color(0xFFEFDFBF)),
+                    ),
+                    child: const Text(
+                      'Ta catégorie manuelle prime sur la suggestion.',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Color(0xFF8A6228),
+                      ),
+                    ),
+                  ),
+                ],
+
+                // Erreur de saisie.
+                if (errorMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      errorMessage!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.6,
+                        color: AppColors.red,
+                      ),
+                    ),
+                  ),
+
+                const SizedBox(height: 20),
+
+                // ==============================
+                // BOUTON ENREGISTRER
+                // ==============================
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: FilledButton.icon(
+                    onPressed: _saveExpense,
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: Text(
+                      isEditing
+                          ? 'Enregistrer les modifications'
+                          : 'Enregistrer la dépense',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.blue,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
 
+                // Suppression (mode modification seulement).
+                if (isEditing) ...<Widget>[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: _confirmDelete,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                      ),
+                      label: const Text(
+                        'Supprimer la dépense',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.red,
+                        backgroundColor: const Color(0xFFFFF4F6),
+                        side: const BorderSide(color: Color(0xFFF1D8DF)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 20),
+
+                // Note de bas de page.
+                const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 14,
+                      color: AppColors.muted,
+                    ),
+                    SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Catégorisation par mots-clés. '
+                        'Aucun modèle IA réel n\'est exécuté.',
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.6,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
-
-            const SizedBox(height: 8),
-
-            const Text(
-              'Classification par mots-clés : simulation locale.',
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
-              ),
-            ),
-
-            const SizedBox(height: 30),
-
-            // ==============================
-            // BOUTON ENREGISTRER
-            // ==============================
-
-            SizedBox(
-
-              width: double.infinity,
-              height: 50,
-
-              child: ElevatedButton.icon(
-
-                onPressed: _saveExpense,
-
-                icon: const Icon(Icons.save),
-
-                label: const Text(
-                  'Enregistrer la dépense',
-                  style: TextStyle(fontSize: 16),
-                ),
-
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            // ==============================
-            // AFFICHER LES DEPENSES AJOUTEES
-            // ==============================
-
-            Text(
-              'Dépenses ajoutées : ${expenses.length}',
-
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            ...expenses.map((expense) {
-
-              return Card(
-
-                child: ListTile(
-
-                  leading: const Icon(
-                    Icons.receipt_long,
-                    color: Colors.indigo,
-                  ),
-
-                  title: Text(expense.description),
-
-                  subtitle: Text(
-                    '${expense.category} • '
-                    '${expense.date.day}/${expense.date.month}/${expense.date.year}',
-                  ),
-
-                  trailing: Text(
-                    '${expense.amountMad.toStringAsFixed(2)} MAD',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              );
-
-            }),
-
-          ],
+          ),
         ),
       ),
     );

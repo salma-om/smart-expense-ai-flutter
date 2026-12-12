@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// En-tête de section : titre à gauche, texte secondaire et/ou action à droite.
-/// Reprend le style `.section` de la maquette.
 class SectionHeader extends StatelessWidget {
   final String title;
 

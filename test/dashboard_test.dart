@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:smartexpense_dashboard/models/category_total.dart';
 import 'package:smartexpense_dashboard/models/expense.dart';
 import 'package:smartexpense_dashboard/providers/expense_provider.dart';
-import 'package:smartexpense_dashboard/screens/dashboard/dashboard_screen.dart';
+import 'package:smartexpense_dashboard/screens/dashboard_screen.dart';
 import 'package:smartexpense_dashboard/theme/app_theme.dart';
 import 'package:smartexpense_dashboard/utils/dashboard_helpers.dart';
 import 'package:smartexpense_dashboard/widgets/dashboard/budget_card.dart';
@@ -53,14 +53,14 @@ void main() {
       final ExpenseProvider provider = ExpenseProvider();
       provider
         ..add(Expense(
-          id: '1',
+          id: 1,
           description: 'Sandwich sans catégorie',
           amountMad: 40,
           date: DateTime(2026, 12, 2),
           category: '',
         ))
         ..add(Expense(
-          id: '2',
+          id: 2,
           description: 'Bus',
           amountMad: 25,
           date: DateTime(2026, 12, 3),
@@ -88,7 +88,7 @@ void main() {
     test('une catégorie faite uniquement d\'espaces est normalisée', () {
       final ExpenseProvider provider = ExpenseProvider();
       provider.add(Expense(
-        id: '1',
+        id: 1,
         description: 'Achat divers',
         amountMad: 12,
         date: DateTime(2026, 12, 4),
@@ -102,7 +102,7 @@ void main() {
     test('la catégorie enregistrée reste intacte après recalcul', () {
       final ExpenseProvider provider = ExpenseProvider();
       provider.add(Expense(
-        id: '1',
+        id: 1,
         description: 'Restaurant',
         amountMad: 60,
         date: DateTime(2026, 12, 5),
@@ -134,14 +134,14 @@ void main() {
     provider.setBudget(currentMonth(), 1000);
     provider
       ..add(Expense(
-        id: '1',
+        id: 1,
         description: 'Sandwich',
         amountMad: 40,
         date: dayThisMonth(2),
         category: '',
       ))
       ..add(Expense(
-        id: '2',
+        id: 2,
         description: 'Bus',
         amountMad: 60,
         date: dayThisMonth(3),
@@ -190,7 +190,7 @@ void main() {
     final ExpenseProvider provider = ExpenseProvider();
     provider.setBudget(currentMonth(), 100);
     provider.add(Expense(
-      id: '1',
+      id: 1,
       description: 'Ordinateur',
       amountMad: 400,
       date: dayThisMonth(2),
@@ -352,14 +352,14 @@ void main() {
     final ExpenseProvider provider = ExpenseProvider();
     provider
       ..add(Expense(
-        id: '1',
+        id: 1,
         description: 'Courses de la semaine',
         amountMad: 120,
         date: dayThisMonth(2),
         category: 'Alimentation',
       ))
       ..add(Expense(
-        id: '2',
+        id: 2,
         description: 'Café',
         amountMad: 25,
         date: dayThisMonth(5),
@@ -395,14 +395,13 @@ void main() {
   ) async {
     useTallSurface(tester);
     final ExpenseProvider provider = ExpenseProvider();
-    provider
-      ..add(Expense(
-        id: '1',
-        description: 'Ordinateur portable',
-        amountMad: 400,
-        date: dayThisMonth(2),
-        category: 'Études',
-      ));
+    provider.add(Expense(
+      id: 1,
+      description: 'Ordinateur portable',
+      amountMad: 400,
+      date: dayThisMonth(2),
+      category: 'Études',
+    ));
 
     await tester.pumpWidget(wrap(provider));
     await tester.pumpAndSettle();
@@ -425,7 +424,7 @@ void main() {
 
     // Une dépense ajoutée depuis une autre page apparaît sans action manuelle.
     provider.add(Expense(
-      id: '2',
+      id: 2,
       description: 'Stylo',
       amountMad: 10,
       date: dayThisMonth(6),

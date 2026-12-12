@@ -1,32 +1,81 @@
 import 'package:flutter/foundation.dart';
 
+import '../data/database_helper.dart';
 import '../models/budget_status.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
 import '../models/month_summary.dart';
 
-/// Source unique de vérité des dépenses et des budgets mensuels.
-///
-/// Le tableau de bord est en AFFICHAGE SEUL : il ne fait qu'appeler les
-/// getters et les méthodes de calcul ci-dessous. Les autres écrans (formulaire,
-/// liste, paramètres) appellent [add], [update], [delete] et [setBudget].
-/// Chaque mutation déclenche [notifyListeners], donc le dashboard se rafraîchit
-/// tout seul via `context.watch<ExpenseProvider>()`.
-///
-/// Aucune donnée fictive : le provider démarre vide et se remplit uniquement
-/// via la saisie de l'utilisateur (formulaire « Ajouter une dépense »).
-class ExpenseProvider extends ChangeNotifier {
-  /// Catégorie de repli pour une dépense dont la catégorie est vide ou nulle.
-  /// Elle apparaît dans les totaux comme n'importe quelle autre catégorie,
-  /// ce qui garantit que la somme des catégories égale le total du mois.
-  static const String unclassifiedCategory = 'Non classée';
 
-  /// Normalise le libellé d'une catégorie : espaces retirés, et « Non classée »
-  /// si la valeur est vide. La catégorie stockée dans [Expense] n'est jamais
-  /// modifiée : cette normalisation ne sert qu'aux regroupements de calcul.
+class ExpenseProvider extends ChangeNotifier {
+  static const String unclassifiedCategory = 'Non classée';
   static String normalizeCategory(String? raw) {
     final String value = (raw ?? '').trim();
     return value.isEmpty ? unclassifiedCategory : value;
+  }
+
+  final DatabaseHelper? _db;
+  int? _userId;
+
+  ExpenseProvider({DatabaseHelper? database}) : _db = database;
+
+  bool get isSignedIn => _userId != null;
+
+  
+  Future<void> loadForUser(int userId) async {
+    clear();
+    _userId = userId;
+    final DatabaseHelper? db = _db;
+    if (db == null) {
+      notifyListeners();
+      return;
+    }
+    try {
+      _expenses.addAll(await db.expensesOf(userId));
+      for (final Map<String, dynamic> row in await db.budgetsOf(userId)) {
+        final int year = row['year'] as int;
+        final int month = row['month'] as int;
+        _budgets['$year-${month.toString().padLeft(2, '0')}'] =
+            (row['amount_mad'] as num).toDouble();
+      }
+      // La table des ids est partagée entre utilisateurs.
+      _nextId = await db.nextExpenseId();
+    } catch (error) {
+      debugPrint('Chargement SQLite impossible : $error');
+    }
+    notifyListeners();
+  }
+
+  void clear() {
+    _expenses.clear();
+    _budgets.clear();
+    _nextId = 1;
+    _userId = null;
+    _search = '';
+    _category = null;
+    _from = null;
+    _to = null;
+    _newestFirst = true;
+    notifyListeners();
+  }
+
+  void _persist(Future<void> Function(DatabaseHelper db, int userId) write) {
+    final DatabaseHelper? db = _db;
+    final int? userId = _userId;
+    if (db == null || userId == null) return;
+    write(db, userId).catchError((Object error) {
+      debugPrint('Écriture SQLite ignorée : $error');
+    });
+  }
+
+  /// « 2026-12 » -> (année 2026, mois 12).
+  static ({int year, int month}) _monthParts(String monthKey) {
+    final List<String> parts = monthKey.split('-');
+    final int year = int.tryParse(parts[0]) ?? DateTime.now().year;
+    final int month = parts.length > 1
+        ? (int.tryParse(parts[1]) ?? DateTime.now().month)
+        : DateTime.now().month;
+    return (year: year, month: month.clamp(1, 12));
   }
 
   // ---------------------------------------------------------------------------
@@ -39,40 +88,154 @@ class ExpenseProvider extends ChangeNotifier {
   /// Budgets par mois, clé au format « 2026-12 ».
   final Map<String, double> _budgets = <String, double>{};
 
+  /// Compteur d'identifiants : remplace l'AUTOINCREMENT de la base de données.
+  int _nextId = 1;
+
+  // Filtres de la page « Mes dépenses » (ils ne touchent jamais aux données).
+  String _search = '';
+  String? _category; // null = toutes les catégories
+  DateTime? _from; // champ « Du »
+  DateTime? _to; // champ « Au »
+  bool _newestFirst = true;
+
   // ---------------------------------------------------------------------------
   // Lecture seule
   // ---------------------------------------------------------------------------
 
-  /// Vue non modifiable : les widgets ne peuvent pas altérer la liste.
-  List<Expense> get expenses => List<Expense>.unmodifiable(_expenses);
+  /// Toutes les dépenses, sans filtre ni tri (utilisée par le formulaire).
+  List<Expense> get allExpenses => List<Expense>.unmodifiable(_expenses);
 
   /// Vue non modifiable des budgets.
   Map<String, double> get budgets => Map<String, double>.unmodifiable(_budgets);
 
+  /// Dépenses visibles dans la page « Mes dépenses » : filtres appliqués,
+  /// déjà triées selon [newestFirst].
+  List<Expense> get expenses {
+    final String search = _search.trim().toLowerCase();
+
+    final List<Expense> result = _expenses.where((Expense e) {
+      if (search.isNotEmpty &&
+          !e.description.toLowerCase().contains(search)) {
+        return false;
+      }
+      if (_category != null && normalizeCategory(e.category) != _category) {
+        return false;
+      }
+      if (_from != null && e.date.isBefore(_startOfDay(_from!))) {
+        return false;
+      }
+      if (_to != null && e.date.isAfter(_endOfDay(_to!))) {
+        return false;
+      }
+      return true;
+    }).toList()
+      ..sort((Expense a, Expense b) => _newestFirst
+          ? b.date.compareTo(a.date)
+          : a.date.compareTo(b.date));
+
+    return List<Expense>.unmodifiable(result);
+  }
+
+  /// Total des dépenses visibles (filtres compris).
+  double get total =>
+      expenses.fold<double>(0, (double sum, Expense e) => sum + e.amountMad);
+
+  /// Filtres actuels, lus par la barre de filtres.
+  String? get category => _category;
+  DateTime? get from => _from;
+  DateTime? get to => _to;
+  bool get newestFirst => _newestFirst;
+
+  /// Vrai si au moins un filtre est actif (affiche « Effacer les filtres »).
+  bool get hasFilters =>
+      _search.isNotEmpty || _category != null || _from != null || _to != null;
+
+  static DateTime _startOfDay(DateTime d) =>
+      DateTime(d.year, d.month, d.day);
+
+  static DateTime _endOfDay(DateTime d) =>
+      DateTime(d.year, d.month, d.day, 23, 59, 59);
+
   // ---------------------------------------------------------------------------
-  // CRUD — appelé par les écrans « Ajouter / modifier » et « Mes dépenses »
+  // Filtres — appelés par la barre de filtres de « Mes dépenses »
   // ---------------------------------------------------------------------------
 
-  /// Ajoute une dépense et prévient les écouteurs.
-  void add(Expense expense) {
-    _expenses.add(expense);
+  void setSearch(String value) {
+    _search = value;
     notifyListeners();
+  }
+
+  void setCategory(String? value) {
+    _category = value;
+    notifyListeners();
+  }
+
+  void setFrom(DateTime? value) {
+    _from = value;
+    notifyListeners();
+  }
+
+  void setTo(DateTime? value) {
+    _to = value;
+    notifyListeners();
+  }
+
+  void setNewestFirst(bool value) {
+    _newestFirst = value;
+    notifyListeners();
+  }
+
+  void resetFilters() {
+    _search = '';
+    _category = null;
+    _from = null;
+    _to = null;
+    _newestFirst = true;
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // CRUD — appelé par le formulaire et la liste « Mes dépenses »
+  // ---------------------------------------------------------------------------
+
+  void add(Expense expense) {
+    final int id = expense.id ?? _nextId++;
+    final Expense saved = Expense(
+      id: id,
+      description: expense.description,
+      amountMad: expense.amountMad,
+      date: expense.date,
+      category: expense.category,
+    );
+    _expenses.add(saved);
+    notifyListeners();
+    // Persistance avec le user_id de la session (ignorée sans session).
+    _persist((DatabaseHelper db, int userId) => db.insertExpense(userId, saved));
   }
 
   /// Remplace la dépense portant [id]. Sans effet si l'identifiant est inconnu.
-  void update(String id, Expense updated) {
+  void update(int id, Expense updated) {
     final int index = _expenses.indexWhere((Expense e) => e.id == id);
     if (index == -1) return;
-    _expenses[index] = updated;
+    final Expense saved = Expense(
+      id: id,
+      description: updated.description,
+      amountMad: updated.amountMad,
+      date: updated.date,
+      category: updated.category,
+    );
+    _expenses[index] = saved;
     notifyListeners();
+    _persist((DatabaseHelper db, int userId) => db.updateExpense(userId, saved));
   }
 
   /// Supprime la dépense portant [id]. Sans effet si l'identifiant est inconnu.
-  void delete(String id) {
+  void deleteExpense(int id) {
     final int before = _expenses.length;
     _expenses.removeWhere((Expense e) => e.id == id);
     if (_expenses.length != before) {
       notifyListeners();
+      _persist((DatabaseHelper db, int userId) => db.deleteExpense(userId, id));
     }
   }
 
@@ -81,9 +244,14 @@ class ExpenseProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Définit (ou remplace) le budget du mois [monthKey] (« 2026-12 »).
+  /// Un seul budget par (utilisateur, mois, année) : la base le garantit.
   void setBudget(String monthKey, double value) {
-    _budgets[monthKey] = value < 0 ? 0 : value;
+    final double stored = value < 0 ? 0 : value;
+    _budgets[monthKey] = stored;
     notifyListeners();
+    final ({int year, int month}) parts = _monthParts(monthKey);
+    _persist((DatabaseHelper db, int userId) =>
+        db.saveBudget(userId, parts.month, parts.year, stored));
   }
 
   /// Budget du mois, 0 si aucun budget n'a été défini.
@@ -97,6 +265,9 @@ class ExpenseProvider extends ChangeNotifier {
   void deleteBudget(String monthKey) {
     if (_budgets.remove(monthKey) != null) {
       notifyListeners();
+      final ({int year, int month}) parts = _monthParts(monthKey);
+      _persist((DatabaseHelper db, int userId) =>
+          db.deleteBudget(userId, parts.month, parts.year));
     }
   }
 
@@ -147,6 +318,8 @@ class ExpenseProvider extends ChangeNotifier {
 
   /// Répartition par catégorie du mois, triée du plus gros au plus petit.
   /// [share] est la part dans le total des dépenses (0 si aucune dépense).
+  /// [percent] est le pourcentage entier affiché : la somme de TOUTES les
+  /// lignes du mois fait exactement 100 %.
   ///
   /// Règle de cohérence : la somme des lignes retournées est EXACTEMENT
   /// égale à [spentIn] pour ce mois. Une dépense dont la catégorie est vide
@@ -164,17 +337,56 @@ class ExpenseProvider extends ChangeNotifier {
       (double sum, double v) => sum + v,
     );
 
-    final List<CategoryTotal> result = totals.entries
-        .map((MapEntry<String, double> entry) => CategoryTotal(
-              category: entry.key,
-              amountMad: entry.value,
-              // Protection division par zéro si le mois n'a aucune dépense.
-              share: grandTotal == 0 ? 0 : entry.value / grandTotal,
-            ))
-        .toList()
-      ..sort((CategoryTotal a, CategoryTotal b) =>
-          b.amountMad.compareTo(a.amountMad));
+    // Pourcentages entiers affichés : répartis au plus fort reste pour que
+    // leur somme fasse exactement 100 % (un simple arrondi de chaque part
+    // donnerait 99 % ou 101 %). Le calcul reste ici, jamais dans les widgets.
+    final List<MapEntry<String, double>> entries = totals.entries.toList();
+    final List<int> percents = _integerPercents(
+      entries.map((MapEntry<String, double> e) => e.value),
+      grandTotal,
+    );
+
+    final List<CategoryTotal> result = <CategoryTotal>[
+      for (int i = 0; i < entries.length; i++)
+        CategoryTotal(
+          category: entries[i].key,
+          amountMad: entries[i].value,
+          // Protection division par zéro si le mois n'a aucune dépense.
+          share: grandTotal == 0 ? 0 : entries[i].value / grandTotal,
+          percent: percents[i],
+        ),
+    ]..sort((CategoryTotal a, CategoryTotal b) =>
+        b.amountMad.compareTo(a.amountMad));
     return List<CategoryTotal>.unmodifiable(result);
+  }
+
+  /// Pourcentages entiers dont la somme vaut exactement 100 (si [total] > 0),
+  /// répartis par la méthode du plus fort reste : chaque part est arrondie
+  /// vers le bas, puis les unités manquantes vont aux plus grosses décimales.
+  static List<int> _integerPercents(Iterable<double> amounts, double total) {
+    final List<double> exact = amounts
+        .map((double v) => total == 0 ? 0.0 : v / total * 100)
+        .toList();
+    final List<int> percents =
+        exact.map((double v) => v.floor()).toList();
+    if (total == 0) return percents;
+
+    int missing = 100 - percents.fold<int>(0, (int s, int v) => s + v);
+    final List<int> order = List<int>.generate(exact.length, (int i) => i)
+      ..sort((int a, int b) {
+        final double fa = exact[a] - percents[a];
+        final double fb = exact[b] - percents[b];
+        if (fa != fb) return fb.compareTo(fa); // plus forte décimale d'abord
+        return exact[b].compareTo(exact[a]); // puis le plus gros montant
+      });
+
+    int index = 0;
+    while (missing > 0 && order.isNotEmpty) {
+      percents[order[index % order.length]]++;
+      missing--;
+      index++;
+    }
+    return percents;
   }
 
   /// Les [limit] catégories les plus coûteuses du mois.

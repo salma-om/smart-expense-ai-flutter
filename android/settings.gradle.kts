@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 pluginManagement {
     val flutterSdkPath =
         run {
@@ -12,6 +11,11 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
+        // Miroirs d'abord : dl.google.com expire en « Read timed out » sur les
+        // gros .jar. maven.google.com est l'adresse officielle alternative de
+        // Google, aliyun un miroir public du même dépôt (404 → on continue).
+        maven { url = uri("https://maven.google.com/") }
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -25,31 +29,3 @@ plugins {
 }
 
 include(":app")
-=======
-pluginManagement {
-    val flutterSdkPath =
-        run {
-            val properties = java.util.Properties()
-            file("local.properties").inputStream().use { properties.load(it) }
-            val flutterSdkPath = properties.getProperty("flutter.sdk")
-            require(flutterSdkPath != null) { "flutter.sdk not set in local.properties" }
-            flutterSdkPath
-        }
-
-    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
-
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-
-plugins {
-    id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.1.0" apply false
-    id("org.jetbrains.kotlin.android") version "2.4.0" apply false
-}
-
-include(":app")
->>>>>>> origin/feature/initial-app

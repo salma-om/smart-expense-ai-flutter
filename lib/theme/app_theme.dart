@@ -1,5 +1,3 @@
-import 'dart:ui' show FontFeature;
-
 import 'package:flutter/material.dart';
 
 /// Palette du tableau de bord, reprise de la maquette « SmartExpense Mobile ».
@@ -151,6 +149,15 @@ class AppTheme {
           fontWeight: FontWeight.w700,
           color: AppColors.ink,
           letterSpacing: -0.2,
+        ),
+      ),
+      // Toasts : sombres, arrondis et flottants, comme la maquette.
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.ink,
+        contentTextStyle: TextStyle(fontSize: 12, color: Colors.white),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(13)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

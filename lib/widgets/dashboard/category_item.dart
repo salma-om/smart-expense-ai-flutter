@@ -68,8 +68,9 @@ class CategoryRow extends StatelessWidget {
                             ),
                           ),
                           TextSpan(
-                            text:
-                                '  ${DashboardHelpers.percentLabel(data.share)}',
+                            // Pourcentage calculé par le provider :
+                            // la somme de la liste fait 100 %.
+                            text: '  ${data.percentText}',
                             style: const TextStyle(
                               fontSize: 10,
                               color: AppColors.muted,

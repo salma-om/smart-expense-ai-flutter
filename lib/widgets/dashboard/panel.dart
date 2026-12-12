@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// Panneau blanc arrondi, brique de base des sections du tableau de bord.
-/// Reprend le style `.panel` de la maquette : fond blanc, bordure fine,
-/// rayon 18.
 class DashboardPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;

@@ -1,28 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../data/categories.dart';
 import '../theme/app_theme.dart';
 
-/// Fonctions utilitaires pures du tableau de bord : formatage, couleurs et
-/// icônes de catégories. Aucune dépendance externe (seul `provider` est
-/// autorisé comme package), tout est fait à la main.
+
 class DashboardHelpers {
   DashboardHelpers._(); // classe non instanciable
 
-  // ---------------------------------------------------------------------------
-  // Catégories : couleurs et icônes (présentation uniquement)
-  // ---------------------------------------------------------------------------
 
-  /// Liste unique des catégories proposées dans l'application (formulaire,
-  /// filtre de la liste). Une seule source évite les fautes de frappe qui
-  /// créeraient des catégories fantômes dans les totaux.
-  static const List<String> categories = <String>[
-    'Alimentation',
-    'Transport',
-    'Études',
-    'Loisirs',
-    'Santé',
-    'Logement',
-  ];
+  static const List<String> categories = kCategories;
 
   /// Couleurs d'accent des catégories, issues de la maquette.
   static const Map<String, Color> _categoryColors = <String, Color>{
@@ -30,8 +16,18 @@ class DashboardHelpers {
     'Transport': Color(0xFF4678D6),
     'Études': Color(0xFF9170CD),
     'Loisirs': Color(0xFFC8759B),
+    'Loisirs & sorties': Color(0xFFC8759B),
     'Santé': Color(0xFF4B9C93),
+    'Hygiène & soins': Color(0xFF4B9C93),
     'Logement': Color(0xFF6A88AA),
+    'Logement & charges': Color(0xFF6A88AA),
+    'Téléphone & Internet': Color(0xFF5C6BC0),
+    'Vêtements': Color(0xFFA8748F),
+    'Abonnements numériques': Color(0xFF7A6FD0),
+    'Équipement & réparation': Color(0xFF3E8FA8),
+    'Frais administratifs': Color(0xFF8A7B5C),
+    'Cadeaux & solidarité': Color(0xFFC2761F),
+    'Autres': Color(0xFF8593A8),
     'Non classée': Color(0xFF8593A8),
   };
 
@@ -53,11 +49,26 @@ class DashboardHelpers {
       case 'Études':
         return Icons.menu_book_rounded;
       case 'Loisirs':
+      case 'Loisirs & sorties':
         return Icons.movie_rounded;
       case 'Santé':
+      case 'Hygiène & soins':
         return Icons.medical_services_rounded;
       case 'Logement':
+      case 'Logement & charges':
         return Icons.home_rounded;
+      case 'Téléphone & Internet':
+        return Icons.phone_android_rounded;
+      case 'Vêtements':
+        return Icons.checkroom_rounded;
+      case 'Abonnements numériques':
+        return Icons.subscriptions_rounded;
+      case 'Équipement & réparation':
+        return Icons.devices_rounded;
+      case 'Frais administratifs':
+        return Icons.description_rounded;
+      case 'Cadeaux & solidarité':
+        return Icons.card_giftcard_rounded;
       case 'Non classée':
         return Icons.help_outline_rounded;
       default:

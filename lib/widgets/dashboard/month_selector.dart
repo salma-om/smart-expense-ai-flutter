@@ -5,7 +5,6 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 
 /// Sélecteur de période : flèches, dialogue mois + année, retour au mois actuel.
-/// Ne manipule que la clé « aaaa-MM » fournie par le dashboard.
 class MonthSelector extends StatelessWidget {
   final String monthKey; // période affichée, « 2026-12 »
   final ValueChanged<String> onChanged; // nouvelle clé choisie
@@ -89,12 +88,12 @@ class MonthSelector extends StatelessWidget {
                   ),
                 ),
               ),
-              // Flèche « suivant » désactivée sur le mois courant (pas de futur).
+              // Flèche « suivant » : ouvre aussi les mois FUTURS.
               _arrow(
                 key: const Key('next-month'),
                 icon: Icons.chevron_right_rounded,
                 tooltip: 'Mois suivant',
-                onTap: isCurrent ? null : _next,
+                onTap: _next,
               ),
             ],
           ),
@@ -147,11 +146,8 @@ class MonthSelector extends StatelessWidget {
     );
   }
 
-  /// Mois suivant, bloqué au-delà du mois courant.
   void _next() {
-    final String next = DashboardHelpers.nextMonthKey(monthKey);
-    if (next.compareTo(_currentKey) > 0) return;
-    onChanged(next);
+    onChanged(DashboardHelpers.nextMonthKey(monthKey));
   }
 
   /// Ouvre le dialogue année + mois.
@@ -165,7 +161,7 @@ class MonthSelector extends StatelessWidget {
   }
 }
 
-/// Dialogue : année + grille des douze mois, futur désactivé.
+
 class _MonthPickerDialog extends StatefulWidget {
   final String monthKey;
   final String currentKey;
@@ -177,6 +173,10 @@ class _MonthPickerDialog extends StatefulWidget {
 }
 
 class _MonthPickerDialogState extends State<_MonthPickerDialog> {
+  /// Bornes des années navigables (mêmes limites que les sélecteurs de date).
+  static const int _minYear = 2000;
+  static const int _maxYear = 2100;
+
   late int _year = int.parse(widget.monthKey.split('-').first);
 
   int get _currentYear => int.parse(widget.currentKey.split('-').first);
@@ -196,11 +196,13 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // Changement d'année.
+            // Changement d'année (2000 <-> 2100).
             Row(
               children: <Widget>[
                 IconButton(
-                  onPressed: () => setState(() => _year--),
+                  onPressed: _year <= _minYear
+                      ? null
+                      : () => setState(() => _year--),
                   icon: const Icon(Icons.chevron_left_rounded),
                   tooltip: 'Année précédente',
                 ),
@@ -216,7 +218,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                   ),
                 ),
                 IconButton(
-                  onPressed: _year >= _currentYear
+                  onPressed: _year >= _maxYear
                       ? null
                       : () => setState(() => _year++),
                   icon: const Icon(Icons.chevron_right_rounded),
@@ -239,7 +241,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                     month: month,
                     isCurrent: _keyOf(month) == widget.currentKey &&
                         _year == _currentYear,
-                    enabled: _keyOf(month).compareTo(widget.currentKey) <= 0,
+                    // Tous les mois sont utilisables, futur compris.
                     selected: month == selectedMonth && _year == selectedYear,
                   ),
               ],
@@ -256,22 +258,18 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
     );
   }
 
-  /// Une case de la grille des mois.
+  /// Une case de la grille des douze mois (tous toujours actifs).
   Widget _monthButton({
     required int month,
     required bool isCurrent,
-    required bool enabled,
     required bool selected,
   }) {
     return TextButton(
       key: ValueKey<String>('month-$month'),
-      onPressed: enabled
-          ? () => Navigator.of(context).pop(_keyOf(month))
-          : null,
+      onPressed: () => Navigator.of(context).pop(_keyOf(month)),
       style: TextButton.styleFrom(
         backgroundColor: selected ? AppColors.blue : Colors.transparent,
         foregroundColor: selected ? Colors.white : AppColors.ink,
-        disabledForegroundColor: const Color(0xFFB9C2D0),
         padding: EdgeInsets.zero,
         textStyle: const TextStyle(fontSize: 11.5),
         shape: RoundedRectangleBorder(

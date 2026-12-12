@@ -4,7 +4,6 @@ import '../../models/budget_status.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 
-/// Carte « Budget du mois » : montant, total dépensé, rail, % utilisé.
 class BudgetCard extends StatelessWidget {
   final String monthLabel; // « Décembre 2026 »
   final double budget; // 0 si aucun budget

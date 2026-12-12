@@ -1,19 +1,4 @@
-<<<<<<< HEAD
 name: smartexpense_dashboard
-description: Tableau de bord SmartExpense AI.
-publish_to: 'none'
-version: 1.0.0+1
-
-environment:
-  sdk: '>=3.0.0 <4.0.0'
-
-dependencies:
-  flutter:
-    sdk: flutter
-  # Seul package externe autorisé pour le dashboard.
-  provider: ^6.1.2
-=======
-name: smart_expense_ai
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -49,17 +34,16 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
->>>>>>> origin/feature/initial-app
+  # Base SQLite locale multi-utilisateurs (smart_expense.db) + hachage
+  # des mots de passe (PBKDF2 avec sel, package pur Dart `crypto`).
+  sqflite: ^2.4.6
+  path: ^1.9.1
+  crypto: ^3.0.3
+  provider: ^6.1.5+1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-<<<<<<< HEAD
-  flutter_lints: ^4.0.0
-
-flutter:
-  uses-material-design: true
-=======
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -109,4 +93,3 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
->>>>>>> origin/feature/initial-app

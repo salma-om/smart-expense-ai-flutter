@@ -1,30 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/budget_status.dart';
-import '../../models/category_total.dart';
-import '../../models/expense.dart';
-import '../../providers/expense_provider.dart';
-import '../../theme/app_theme.dart';
-import '../../utils/dashboard_helpers.dart';
-import '../../widgets/dashboard/budget_alert.dart';
-import '../../widgets/dashboard/budget_card.dart';
-import '../../widgets/dashboard/category_item.dart';
-import '../../widgets/dashboard/month_selector.dart';
-import '../../widgets/dashboard/recent_expenses.dart';
-import '../../widgets/dashboard/summary_card.dart';
+import '../models/budget_status.dart';
+import '../models/category_total.dart';
+import '../models/expense.dart';
+import '../providers/expense_provider.dart';
+import '../theme/app_theme.dart';
+import '../utils/dashboard_helpers.dart';
+import '../widgets/dashboard/budget_alert.dart';
+import '../widgets/dashboard/budget_card.dart';
+import '../widgets/dashboard/category_item.dart';
+import '../widgets/dashboard/month_selector.dart';
+import '../widgets/dashboard/recent_expenses.dart';
+import '../widgets/dashboard/summary_card.dart';
 
 /// Tableau de bord du mois choisi : affichage seul, tout vient du provider.
 class DashboardScreen extends StatefulWidget {
   final VoidCallback? onSeeAllCategories; // vers Statistiques
   final VoidCallback? onOpenSettings; // vers Paramètres
   final VoidCallback? onSeeAllExpenses; // vers Dépenses
+  final ValueChanged<Expense>? onEditExpense; // vers la modification
 
   const DashboardScreen({
     super.key,
     this.onSeeAllCategories,
     this.onOpenSettings,
     this.onSeeAllExpenses,
+    this.onEditExpense,
   });
 
   @override
@@ -178,11 +180,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onSeeAll: widget.onSeeAllCategories,
                   ),
 
-                  // Dernières dépenses du mois.
+                  // Dernières dépenses du mois (tap = modification).
                   RecentExpensesCard(
                     expenses: recent,
                     monthLabel: monthLabel,
                     onSeeAll: widget.onSeeAllExpenses,
+                    onExpenseTap: widget.onEditExpense,
                   ),
                 ],
               ),
