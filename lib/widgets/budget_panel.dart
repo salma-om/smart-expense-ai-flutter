@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/expense_settings.dart';
 import '../providers/expense_provider.dart';
 import '../utils/dashboard_helpers.dart';
 import 'dashboard/month_selector.dart';
@@ -51,7 +50,7 @@ class _BudgetPanelState extends State<BudgetPanel> {
 
   Future<void> _save() async {
     if (saving) return;
-    final value = ExpenseSettings.parseBudget(amount.text);
+    final value = DashboardHelpers.parsePositiveMad(amount.text);
     if (value == null) {
       setState(
         () => error = 'Saisis un montant positif jusqu’à 10 000 000 MAD, avec deux décimales maximum.',

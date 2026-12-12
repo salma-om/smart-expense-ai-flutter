@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:smartexpense_dashboard/data/categories.dart';
 import 'package:smartexpense_dashboard/data/database_helper.dart';
-import 'package:smartexpense_dashboard/data/expense_settings.dart';
 import 'package:smartexpense_dashboard/models/expense.dart';
 import 'package:smartexpense_dashboard/providers/expense_provider.dart';
 import 'package:smartexpense_dashboard/screens/add_expense_screen.dart';
@@ -36,6 +35,14 @@ class _PendingWrite extends Fake implements DatabaseHelper {
   }
 }
 
+class _PendingRead extends _PendingWrite {
+  final budgetRows = Completer<List<Map<String, dynamic>>>();
+
+  @override
+  Future<List<Map<String, dynamic>>> budgetsOf(int userId) =>
+      userId == 42 ? budgetRows.future : Future.value([]);
+}
+
 void main() {
   Future<void> launch(WidgetTester tester, ExpenseProvider provider) async {
     tester.view.devicePixelRatio = 1;
@@ -64,10 +71,10 @@ void main() {
 
   test('Le montant respecte les limites et accepte la virgule', () {
     for (final input in ['', '0', '-1', '0,121', '1e6', '10000000.01', 'NaN']) {
-      expect(ExpenseSettings.parseBudget(input), isNull);
+      expect(DashboardHelpers.parsePositiveMad(input), isNull);
     }
-    expect(ExpenseSettings.parseBudget(' 2050,72 '), 2050.72);
-    expect(ExpenseSettings.parseBudget('10000000.00'), 10000000);
+    expect(DashboardHelpers.parsePositiveMad(' 2050,72 '), 2050.72);
+    expect(DashboardHelpers.parsePositiveMad('10000000.00'), 10000000);
   });
 
   testWidgets(
@@ -136,6 +143,51 @@ void main() {
   });
 
   test(
+    'Une écriture tardive ne modifie pas une nouvelle session du même compte',
+    () async {
+      final db = _PendingWrite();
+      final provider = ExpenseProvider(database: db);
+      await provider.loadForUser(42);
+      final pending = provider.setBudget('2027-02', 1234);
+      await provider.loadForUser(42);
+      db.result.complete();
+      await pending;
+      expect(provider.hasBudget('2027-02'), isFalse);
+    },
+  );
+
+  test(
+    'Un chargement tardif ne remplit pas le budget du compte suivant',
+    () async {
+      final db = _PendingRead();
+      final provider = ExpenseProvider(database: db);
+      final pending = provider.loadForUser(42);
+      await provider.loadForUser(43);
+      db.budgetRows.complete([
+        {'year': 2027, 'month': 1, 'amount_mad': 400.0},
+      ]);
+      await pending;
+      expect(provider.budgets, isEmpty);
+    },
+  );
+
+  testWidgets('Le raccourci du tableau de bord ramène au budget', (
+    tester,
+  ) async {
+    final provider = ExpenseProvider();
+    await launch(tester, provider);
+    await press(tester, settingsTab);
+    await tester.ensureVisible(
+      find.textContaining('Les budgets sont enregistrés'),
+    );
+    await tester.pumpAndSettle();
+    expect(budget.hitTestable(), findsNothing);
+    await press(tester, find.byKey(const Key('tab-Accueil')));
+    await press(tester, find.text('Définir un budget'));
+    expect(budget.hitTestable(), findsOneWidget);
+  });
+
+  test(
     'Les règles restent propres à la session et aux catégories du projet',
     () {
       final provider = ExpenseProvider();
@@ -181,10 +233,77 @@ void main() {
       find.textContaining('Suggestion automatique : Études'),
       findsOneWidget,
     );
+    await tester.enterText(fields.last, 'NaN');
+    await press(tester, find.text('Enregistrer la dépense'));
+    expect(provider.allExpenses, isEmpty);
+    expect(find.textContaining('Saisis un montant positif'), findsOneWidget);
     await tester.enterText(fields.last, '10');
     await press(tester, find.text('Enregistrer la dépense'));
     expect(provider.allExpenses.single.category, 'Études');
     provider.settings.deleteRule(18);
+    expect(provider.allExpenses.single.category, 'Études');
+  });
+
+  testWidgets('Modifier une règle puis annuler ou confirmer sa suppression', (
+    tester,
+  ) async {
+    final provider = ExpenseProvider();
+    await launch(tester, provider);
+    await press(tester, settingsTab);
+    await press(tester, find.byTooltip('Modifier la règle taxi'));
+    await tester.enterText(find.byKey(const Key('edit-keyword')), 'BUS');
+    await press(tester, find.text('Enregistrer'));
+    expect(find.textContaining('Ce mot-clé existe déjà'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('edit-keyword')),
+      'Petit train',
+    );
+    await press(tester, find.byKey(const Key('edit-category')));
+    await press(tester, find.text('Santé').last);
+    await press(tester, find.text('Enregistrer'));
+    expect(provider.settings.suggestCategory('Petit train'), 'Santé');
+    expect(provider.settings.suggestCategory('Taxi'), isNull);
+
+    final removeRule = find.byTooltip('Supprimer la règle Petit train');
+    await press(tester, removeRule);
+    await press(tester, find.text('Annuler'));
+    expect(provider.settings.suggestCategory('Petit train'), 'Santé');
+    await press(tester, removeRule);
+    await press(tester, find.text('Supprimer'));
+    expect(provider.settings.rules, hasLength(17));
+    expect(provider.settings.suggestCategory('Petit train'), 'Transport');
+  });
+
+  testWidgets('Corriger la description conserve la catégorie enregistrée', (
+    tester,
+  ) async {
+    final provider = ExpenseProvider();
+    provider.add(
+      Expense(
+        description: 'Taxi Ecole',
+        amountMad: 15,
+        date: DateTime.now(),
+        category: 'Études',
+      ),
+    );
+    await launch(tester, provider);
+    await press(tester, find.text('Taxi Ecole'));
+    final form = find.byType(AddExpenseScreen);
+    expect(form, findsOneWidget);
+    final description = find
+        .descendant(of: form, matching: find.byType(TextField))
+        .first;
+    await tester.enterText(description, 'Taxi vers ENIAD');
+    final saveChanges = find.text('Enregistrer les modifications');
+    await tester.scrollUntilVisible(
+      saveChanges,
+      160,
+      scrollable: find
+          .descendant(of: form, matching: find.byType(Scrollable))
+          .first,
+    );
+    await press(tester, saveChanges);
+    expect(provider.allExpenses.single.description, 'Taxi vers ENIAD');
     expect(provider.allExpenses.single.category, 'Études');
   });
 }

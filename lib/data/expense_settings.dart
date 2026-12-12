@@ -4,7 +4,7 @@ import '../models/category_rule.dart';
 import 'categories.dart';
 import 'category_rules.dart' as dictionary;
 
-/// Réglages partagés pendant la session de démonstration.
+/// Règles de catégorisation modifiables pendant la session du compte.
 class ExpenseSettings {
   ExpenseSettings() {
     for (final rule in _rules) {
@@ -41,14 +41,6 @@ class ExpenseSettings {
   };
 
   late final List<CategoryRule> rules = UnmodifiableListView(_rules);
-
-  static double? parseBudget(String input) {
-    final text = input.trim();
-    if (!RegExp(r'^[0-9]+([.,][0-9]{1,2})?$').hasMatch(text)) return null;
-    final amount = double.tryParse(text.replaceAll(',', '.'));
-    if (amount == null || amount <= 0 || amount > 10000000) return null;
-    return amount;
-  }
 
   String? validateRule(String keyword, {int? index}) {
     final text = keyword.trim();

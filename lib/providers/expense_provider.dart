@@ -35,29 +35,35 @@ class ExpenseProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  
   Future<void> loadForUser(int userId) async {
     clear();
     _userId = userId;
+    final settings = _settings;
     final DatabaseHelper? db = _db;
     if (db == null) {
       notifyListeners();
       return;
     }
     try {
-      _expenses.addAll(await db.expensesOf(userId));
-      for (final Map<String, dynamic> row in await db.budgetsOf(userId)) {
+      final expenses = await db.expensesOf(userId);
+      final budgetRows = await db.budgetsOf(userId);
+      final nextId = await db.nextExpenseId();
+      // Les lectures d'une session fermée ne doivent pas remplir la suivante.
+      if (!identical(settings, _settings)) return;
+
+      _expenses.addAll(expenses);
+      for (final row in budgetRows) {
         final int year = row['year'] as int;
         final int month = row['month'] as int;
         _budgets['$year-${month.toString().padLeft(2, '0')}'] =
             (row['amount_mad'] as num).toDouble();
       }
       // La table des ids est partagée entre utilisateurs.
-      _nextId = await db.nextExpenseId();
+      _nextId = nextId;
     } catch (error) {
       debugPrint('Chargement SQLite impossible : $error');
     }
-    notifyListeners();
+    if (identical(settings, _settings)) notifyListeners();
   }
 
   void clear() {
@@ -266,10 +272,11 @@ class ExpenseProvider extends ChangeNotifier {
     if (db != null) {
       final int? userId = _userId;
       if (userId == null) throw StateError('Session fermée');
+      final settings = _settings;
       final parts = _monthParts(monthKey);
       // Attendre la transaction avant d’afficher le nouveau budget.
       await db.saveBudget(userId, parts.month, parts.year, stored);
-      if (_userId != userId) return;
+      if (!identical(settings, _settings)) return;
     }
     _budgets[monthKey] = stored;
     notifyListeners();

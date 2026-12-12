@@ -22,6 +22,13 @@ class _MainShellState extends State<MainShell> {
   /// Onglet affiché : 0 = accueil (dashboard), 1 = dépenses,
   /// 2 = statistiques, 3 = paramètres.
   int _index = 0;
+  final _settingsScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _settingsScrollController.dispose();
+    super.dispose();
+  }
 
   /// Position de l'onglet courant dans la barre du bas (le bouton
   /// « Ajouter » occupe la position 2 et n'est jamais « sélectionné »).
@@ -37,6 +44,13 @@ class _MainShellState extends State<MainShell> {
     if (index == _index) return;
     FocusScope.of(context).unfocus();
     setState(() => _index = index);
+  }
+
+  void _openBudgetSettings() {
+    _go(3);
+    if (_settingsScrollController.hasClients) {
+      _settingsScrollController.jumpTo(0);
+    }
   }
 
   /// Ouvre le formulaire d'ajout par-dessus l'écran courant.
@@ -82,12 +96,12 @@ class _MainShellState extends State<MainShell> {
       DashboardScreen(
         onSeeAllCategories: () => _go(2),
         onSeeAllExpenses: () => _go(1),
-        onOpenSettings: () => _go(3),
+        onOpenSettings: _openBudgetSettings,
         onEditExpense: _openEditor,
       ),
       const ExpensesScreen(),
       const _EmptyTab(title: 'Statistiques'),
-      const SettingsScreen(),
+      SettingsScreen(scrollController: _settingsScrollController),
     ];
 
     return Scaffold(

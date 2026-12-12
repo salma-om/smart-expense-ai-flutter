@@ -63,11 +63,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       selectedCategory = categories.contains(expense.category)
           ? expense.category
           : null;
-      // Simulation affichée pour la description existante. Modifier la
-      // description mettra aussi la catégorie à jour (comme à l'ajout).
       suggestedCategory = context.read<ExpenseProvider>()
           .settings.suggestCategory(expense.description);
-      isManualCategory = false;
+      // Une catégorie enregistrée peut différer des règles de cette session.
+      isManualCategory =
+          selectedCategory != null && selectedCategory != suggestedCategory;
     }
   }
 
@@ -77,16 +77,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   void _saveExpense() {
     final String description = descriptionController.text.trim();
 
-    // Accepte 25.50 ou 25,50.
-    final double? amount =
-        double.tryParse(amountController.text.trim().replaceAll(',', '.'));
+    final double? amount = DashboardHelpers.parsePositiveMad(
+      amountController.text,
+    );
 
     // Validation, comme dans la maquette HTML.
     String? error;
     if (description.isEmpty) {
       error = 'La description est obligatoire.';
-    } else if (amount == null || amount <= 0) {
-      error = 'Montant strictement positif requis (ex. 25,50).';
+    } else if (amount == null) {
+      error = 'Saisis un montant positif jusqu’à 10 000 000 MAD, '
+          'avec deux décimales maximum.';
     } else if (selectedCategory == null) {
       error = 'Choisis une catégorie.';
     }

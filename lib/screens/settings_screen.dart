@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
-import '../widgets/expense_icon.dart';
-import '../widgets/settings_ui.dart';
 import '../widgets/budget_panel.dart';
+import '../widgets/expense_icon.dart';
 import '../widgets/rule_dictionary.dart';
+import '../widgets/settings_ui.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +26,7 @@ class SettingsScreen extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 560),
           child: SingleChildScrollView(
             key: ObjectKey(settings),
+            controller: scrollController,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(margin, 18, margin, 38),
             child: Column(

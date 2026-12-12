@@ -17,7 +17,11 @@ locaux et base SQLite. Aucune donnée ne quitte le téléphone.
   une ligne, glissement vers la gauche).
 - **Catégorie suggérée** automatiquement par mots-clés (aucune IA réelle).
 
-Les onglets **Stats** et **Paramètres** sont des pages vides, en préparation.
+- **Paramètres** : budget par mois enregistré dans SQLite pour le compte
+  connecté. Le tableau de bord affiche le même mois et le même budget.
+  Les règles de catégorisation sont modifiables pendant la session.
+
+L’onglet **Stats** est en préparation.
 
 ## Lancer
 
@@ -32,6 +36,8 @@ flutter run
 
 `smart_expense.db` — tables `users`, `expenses`, `budgets`, `user_session`.
 Chaque compte ne voit que ses propres données.
+Les budgets sont conservés après la fermeture de l’application. Les règles
+personnalisées sont réinitialisées à la déconnexion ou au redémarrage.
 
 
 ## Tests
