@@ -5,14 +5,13 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 
 class BudgetCard extends StatelessWidget {
-  final String monthLabel; // « Décembre 2026 »
-  final double budget; // 0 si aucun budget
+  final String monthLabel; 
+  final double budget; 
   final double spent;
-  final double remaining; // négatif si dépassement
-  final double ratio; // part utilisée, entre 0 et 1
+  final double remaining; 
+  final double ratio; 
   final bool hasBudget;
-  final BudgetStatus status; // seuils 80 % / 100 %, calculés par le provider
-
+  final BudgetStatus status; 
   const BudgetCard({
     super.key,
     required this.monthLabel,
