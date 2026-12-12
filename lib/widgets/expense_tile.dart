@@ -8,8 +8,6 @@ import '../utils/dashboard_helpers.dart';
 /// description + catégorie, montant + date et chevron de modification.
 class ExpenseTile extends StatelessWidget {
   final Expense expense;
-
-  /// Ouvre la fiche de modification quand on tape sur la ligne.
   final VoidCallback? onTap;
 
   const ExpenseTile({super.key, required this.expense, this.onTap});

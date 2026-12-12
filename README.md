@@ -26,16 +26,13 @@ flutter pub get
 flutter run
 ```
 
-Android, iOS ou macOS uniquement : la base utilise `sqflite` natif (pas de
-Chrome ni de Windows).
+
 
 ## Base de données
 
 `smart_expense.db` — tables `users`, `expenses`, `budgets`, `user_session`.
 Chaque compte ne voit que ses propres données.
 
-Sur Android :
-`/data/data/com.example.smart_expense_ai/databases/smart_expense.db`
 
 ## Tests
 

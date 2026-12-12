@@ -6,9 +6,7 @@ import '../../utils/dashboard_helpers.dart';
 import 'panel.dart';
 import 'section_header.dart';
 
-/// Section « Dernières dépenses » : les [expenses] du mois affiché,
-/// de la plus récente à la plus ancienne (tri fait par le provider).
-/// Un tap sur une ligne ouvre la fiche de modification ([onExpenseTap]).
+
 class RecentExpensesCard extends StatelessWidget {
   final List<Expense> expenses;
   final String monthLabel; // « Décembre 2026 »

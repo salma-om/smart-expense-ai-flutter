@@ -9,8 +9,6 @@ import 'screens/main_shell.dart';
 import 'theme/app_theme.dart';
 
 void main() {
-  // Base et providers créés UNE SEULE fois, partagés par toutes les pages.
-  // Connexion SQLite : sqflite natif (Android / iOS / macOS).
   final DatabaseHelper database = DatabaseHelper.instance;
   final ExpenseProvider expenses = ExpenseProvider(database: database);
 

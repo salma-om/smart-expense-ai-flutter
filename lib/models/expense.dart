@@ -1,7 +1,5 @@
-/// Une dépense saisie par l'utilisateur.
-/// [id] vient du provider (mémoire) ou de SQLite (colonne partagée) ;
-/// [fromMap]/[toMap] servent à `lib/data/database_helper.dart`.
-/// Le `user_id` est porté par la requête SQL, jamais par l'objet.
+
+
 class Expense {
   final int? id;
 

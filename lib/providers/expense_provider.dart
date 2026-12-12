@@ -243,7 +243,6 @@ class ExpenseProvider extends ChangeNotifier {
   // Budgets mensuels — appelé par l'écran « Paramètres »
   // ---------------------------------------------------------------------------
 
-  /// Définit (ou remplace) le budget du mois [monthKey] (« 2026-12 »).
   /// Un seul budget par (utilisateur, mois, année) : la base le garantit.
   void setBudget(String monthKey, double value) {
     final double stored = value < 0 ? 0 : value;
@@ -317,14 +316,7 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   /// Répartition par catégorie du mois, triée du plus gros au plus petit.
-  /// [share] est la part dans le total des dépenses (0 si aucune dépense).
-  /// [percent] est le pourcentage entier affiché : la somme de TOUTES les
-  /// lignes du mois fait exactement 100 %.
-  ///
-  /// Règle de cohérence : la somme des lignes retournées est EXACTEMENT
-  /// égale à [spentIn] pour ce mois. Une dépense dont la catégorie est vide
-  /// est regroupée sous [unclassifiedCategory] (« Non classée ») plutôt
-  /// que d'être ignorée silencieusement.
+
   List<CategoryTotal> byCategory(String monthKey) {
     final Map<String, double> totals = <String, double>{};
     for (final Expense e in inMonth(monthKey)) {
@@ -338,8 +330,7 @@ class ExpenseProvider extends ChangeNotifier {
     );
 
     // Pourcentages entiers affichés : répartis au plus fort reste pour que
-    // leur somme fasse exactement 100 % (un simple arrondi de chaque part
-    // donnerait 99 % ou 101 %). Le calcul reste ici, jamais dans les widgets.
+
     final List<MapEntry<String, double>> entries = totals.entries.toList();
     final List<int> percents = _integerPercents(
       entries.map((MapEntry<String, double> e) => e.value),
@@ -361,8 +352,7 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   /// Pourcentages entiers dont la somme vaut exactement 100 (si [total] > 0),
-  /// répartis par la méthode du plus fort reste : chaque part est arrondie
-  /// vers le bas, puis les unités manquantes vont aux plus grosses décimales.
+
   static List<int> _integerPercents(Iterable<double> amounts, double total) {
     final List<double> exact = amounts
         .map((double v) => total == 0 ? 0.0 : v / total * 100)

@@ -4,9 +4,6 @@ import '../theme/app_theme.dart';
 
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({super.key, this.trailing});
-
-  /// Widget optionnel à droite de la barre (ex. bouton de déconnexion).
-  /// Null en test et sur les pages qui n'en veulent pas.
   final Widget? trailing;
 
   @override

@@ -5,9 +5,7 @@ import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_top_bar.dart';
 
-/// Page unique d'authentification : Connexion ⇄ Inscription.
-/// Affichée tant qu'aucun utilisateur n'est connecté (le dashboard n'apparaît
-/// qu'après la session : aucune donnée d'un autre compte ne peut s'afficher).
+
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 

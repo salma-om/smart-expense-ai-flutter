@@ -7,16 +7,10 @@ import 'add_expense_screen.dart';
 import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
 
-/// Shell de navigation : 4 onglets + bouton central « Ajouter ».
-///
-/// Statistiques et Paramètres sont des pages VIDES volontaires : elles sont
-/// en préparation par les autres membres du groupe. Le shell les affiche
-/// simplement en attendant (aucune logique ici pour eux).
+
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.onLogout});
 
-  /// Déconnexion, branché par `main.dart`. Null (tests, pages sans session) :
-  /// aucun bouton n'est alors affiché dans la barre du haut.
   final VoidCallback? onLogout;
 
   @override

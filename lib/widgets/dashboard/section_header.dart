@@ -4,11 +4,7 @@ import '../../theme/app_theme.dart';
 
 class SectionHeader extends StatelessWidget {
   final String title;
-
-  /// Petit texte à droite (par exemple le mois concerné).
   final String? trailing;
-
-  /// Action optionnelle (bouton « Tout voir », « Détails »...).
   final Widget? action;
 
   final EdgeInsetsGeometry padding;
