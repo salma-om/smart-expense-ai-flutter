@@ -151,12 +151,18 @@ class MonthSelector extends StatelessWidget {
   }
 
   /// Ouvre le dialogue année + mois.
-  Future<void> _pick(BuildContext context) async {
-    final String? picked = await showDialog<String>(
+  static Future<String?> pickMonth(BuildContext context, String monthKey) {
+    return showDialog<String>(
       context: context,
-      builder: (_) =>
-          _MonthPickerDialog(monthKey: monthKey, currentKey: _currentKey),
+      builder: (_) => _MonthPickerDialog(
+        monthKey: monthKey,
+        currentKey: ExpenseProvider.monthKeyOf(DateTime.now()),
+      ),
     );
+  }
+
+  Future<void> _pick(BuildContext context) async {
+    final String? picked = await pickMonth(context, monthKey);
     if (picked != null && picked != monthKey) onChanged(picked);
   }
 }
@@ -190,6 +196,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
     final int selectedYear = int.parse(widget.monthKey.split('-').first);
 
     return AlertDialog(
+      scrollable: true,
       title: const Text('Choisir une période'),
       content: SizedBox(
         width: 300,
@@ -228,24 +235,23 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
             ),
             const SizedBox(height: 6),
             // Les douze mois.
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
-              childAspectRatio: 2.4,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              children: <Widget>[
-                for (int month = 1; month <= 12; month++)
-                  _monthButton(
-                    month: month,
-                    isCurrent: _keyOf(month) == widget.currentKey &&
-                        _year == _currentYear,
-                    // Tous les mois sont utilisables, futur compris.
-                    selected: month == selectedMonth && _year == selectedYear,
-                  ),
-              ],
-            ),
+            for (int start = 1; start <= 10; start += 3)
+              Row(
+                children: [
+                  for (int month = start; month < start + 3; month++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: _monthButton(
+                          month: month,
+                          isCurrent: _keyOf(month) == widget.currentKey &&
+                              _year == _currentYear,
+                          selected: month == selectedMonth && _year == selectedYear,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
           ],
         ),
       ),

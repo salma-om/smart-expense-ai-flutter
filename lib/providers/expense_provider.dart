@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/database_helper.dart';
+import '../data/expense_settings.dart';
 import '../models/budget_status.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
@@ -20,6 +21,19 @@ class ExpenseProvider extends ChangeNotifier {
   ExpenseProvider({DatabaseHelper? database}) : _db = database;
 
   bool get isSignedIn => _userId != null;
+
+  // Les règles personnalisées appartiennent à la session, sans table dédiée.
+  ExpenseSettings _settings = ExpenseSettings();
+  ExpenseSettings get settings => _settings;
+
+  String _selectedMonth = monthKeyOf(DateTime.now());
+  String get selectedMonth => _selectedMonth;
+
+  void selectMonth(String key) {
+    if (key == _selectedMonth) return;
+    _selectedMonth = key;
+    notifyListeners();
+  }
 
   
   Future<void> loadForUser(int userId) async {
@@ -49,6 +63,8 @@ class ExpenseProvider extends ChangeNotifier {
   void clear() {
     _expenses.clear();
     _budgets.clear();
+    _settings = ExpenseSettings();
+    _selectedMonth = monthKeyOf(DateTime.now());
     _nextId = 1;
     _userId = null;
     _search = '';
@@ -244,13 +260,19 @@ class ExpenseProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Un seul budget par (utilisateur, mois, année) : la base le garantit.
-  void setBudget(String monthKey, double value) {
+  Future<void> setBudget(String monthKey, double value) async {
     final double stored = value < 0 ? 0 : value;
+    final DatabaseHelper? db = _db;
+    if (db != null) {
+      final int? userId = _userId;
+      if (userId == null) throw StateError('Session fermée');
+      final parts = _monthParts(monthKey);
+      // Attendre la transaction avant d’afficher le nouveau budget.
+      await db.saveBudget(userId, parts.month, parts.year, stored);
+      if (_userId != userId) return;
+    }
     _budgets[monthKey] = stored;
     notifyListeners();
-    final ({int year, int month}) parts = _monthParts(monthKey);
-    _persist((DatabaseHelper db, int userId) =>
-        db.saveBudget(userId, parts.month, parts.year, stored));
   }
 
   /// Budget du mois, 0 si aucun budget n'a été défini.

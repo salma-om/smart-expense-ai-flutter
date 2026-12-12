@@ -6,6 +6,7 @@ import '../widgets/app_top_bar.dart';
 import 'add_expense_screen.dart';
 import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
+import 'settings_screen.dart';
 
 
 class MainShell extends StatefulWidget {
@@ -34,6 +35,7 @@ class _MainShellState extends State<MainShell> {
 
   void _go(int index) {
     if (index == _index) return;
+    FocusScope.of(context).unfocus();
     setState(() => _index = index);
   }
 
@@ -85,7 +87,7 @@ class _MainShellState extends State<MainShell> {
       ),
       const ExpensesScreen(),
       const _EmptyTab(title: 'Statistiques'),
-      const _EmptyTab(title: 'Paramètres'),
+      const SettingsScreen(),
     ];
 
     return Scaffold(
@@ -123,8 +125,7 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-/// Page vide des onglets en préparation (Statistiques, Paramètres).
-/// Rien à faire dessus : les autres membres du groupe les rempliront.
+/// Page de l’onglet Statistiques en préparation.
 class _EmptyTab extends StatelessWidget {
   final String title;
 

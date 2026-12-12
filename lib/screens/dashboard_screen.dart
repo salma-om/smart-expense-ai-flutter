@@ -15,7 +15,7 @@ import '../widgets/dashboard/recent_expenses.dart';
 import '../widgets/dashboard/summary_card.dart';
 
 /// Tableau de bord du mois choisi : affichage seul, tout vient du provider.
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends StatelessWidget {
   final VoidCallback? onSeeAllCategories; // vers Statistiques
   final VoidCallback? onOpenSettings; // vers Paramètres
   final VoidCallback? onSeeAllExpenses; // vers Dépenses
@@ -30,24 +30,11 @@ class DashboardScreen extends StatefulWidget {
   });
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends State<DashboardScreen> {
-  late String _monthKey; // « 2026-12 » : seul état local
-
-  @override
-  void initState() {
-    super.initState();
-    _monthKey = ExpenseProvider.monthKeyOf(DateTime.now());
-  }
-
-  @override
   Widget build(BuildContext context) {
     final ExpenseProvider provider = context.watch<ExpenseProvider>();
 
     // Valeurs du mois, calculées par le provider.
-    final String month = _monthKey;
+    final String month = provider.selectedMonth;
     final String monthLabel = DashboardHelpers.monthLabel(month);
     final double budget = provider.budgetFor(month);
     final double spent = provider.spentIn(month);
@@ -89,8 +76,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   // Mois et année.
                   MonthSelector(
                     monthKey: month,
-                    onChanged: (String key) =>
-                        setState(() => _monthKey = key),
+                    onChanged: provider.selectMonth,
                   ),
                   const SizedBox(height: 12),
 
@@ -168,7 +154,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     title: advice.title,
                     message: advice.message,
                     onAction: status == BudgetStatus.noBudget
-                        ? widget.onOpenSettings
+                        ? onOpenSettings
                         : null,
                   ),
 
@@ -177,15 +163,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     categories: categories,
                     total: spent,
                     monthLabel: monthLabel,
-                    onSeeAll: widget.onSeeAllCategories,
+                    onSeeAll: onSeeAllCategories,
                   ),
 
                   // Dernières dépenses du mois (tap = modification).
                   RecentExpensesCard(
                     expenses: recent,
                     monthLabel: monthLabel,
-                    onSeeAll: widget.onSeeAllExpenses,
-                    onExpenseTap: widget.onEditExpense,
+                    onSeeAll: onSeeAllExpenses,
+                    onExpenseTap: onEditExpense,
                   ),
                 ],
               ),

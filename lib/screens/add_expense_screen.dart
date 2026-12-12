@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/categories.dart';
-import '../data/category_rules.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../theme/app_theme.dart';
@@ -66,7 +65,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           : null;
       // Simulation affichée pour la description existante. Modifier la
       // description mettra aussi la catégorie à jour (comme à l'ajout).
-      suggestedCategory = suggestCategory(expense.description);
+      suggestedCategory = context.read<ExpenseProvider>()
+          .settings.suggestCategory(expense.description);
       isManualCategory = false;
     }
   }
@@ -501,7 +501,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         onChanged: (String value) {
                           setState(() {
                             // La simulation est TOUJOURS recalculée.
-                            suggestedCategory = suggestCategory(value);
+                            suggestedCategory = context.read<ExpenseProvider>()
+                                .settings.suggestCategory(value);
                             // Catégorie mise à jour automatiquement, sauf si
                             // l'utilisateur l'a choisie manuellement.
                             if (!isManualCategory) {

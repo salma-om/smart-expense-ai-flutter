@@ -192,10 +192,9 @@ const List<CategoryRule> categoryRules = [
 
 
 /// Supprime les accents pour faciliter la reconnaissance.
-/// Exemple : "pharmacie" et "pharmacie" restent identiques,
-/// "électricité" devient "electricite".
 String normalizeText(String text) {
   return text.toLowerCase()
+      .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
       .replaceAll('à', 'a')
       .replaceAll('â', 'a')
       .replaceAll('ä', 'a')
@@ -213,25 +212,31 @@ String normalizeText(String text) {
       .replaceAll('ç', 'c');
 }
 
-/// Cherche une catégorie correspondant à la description.
-/// Retourne null si aucun mot-clé n'est reconnu.
-String? suggestCategory(String description) {
+/// Le mot-clé entier le plus long gagne. À égalité, la première règle prime.
+String? suggestCategory(
+  String description, {
+  Iterable<CategoryRule> rules = categoryRules,
+}) {
   final normalizedDescription = normalizeText(description);
+  String? category;
+  var longest = 0;
 
-  for (final rule in categoryRules) {
+  for (final rule in rules) {
     final keyword = normalizeText(rule.keyword);
+    if (keyword.length <= longest || !normalizedDescription.contains(keyword)) {
+      continue;
+    }
 
     // Recherche le mot entier ou l'expression entière.
     final pattern = RegExp(
-      r'(^|[^a-z0-9])' +
-      RegExp.escape(keyword) +
-      r'([^a-z0-9]|$)',
+      '(^|[^a-z0-9])${RegExp.escape(keyword)}' r'([^a-z0-9]|$)',
     );
 
     if (pattern.hasMatch(normalizedDescription)) {
-      return rule.category;
+      category = rule.category;
+      longest = keyword.length;
     }
   }
 
-  return null;
+  return category;
 }
