@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Catégories disponibles : source UNIQUE du formulaire et du filtre.
-/// Elle doit contenir toutes les catégories que `suggestCategory` peut
-/// proposer (voir data/category_rules.dart), sinon la liste déroulante
-/// planterait sur une valeur inconnue.
+
 const List<String> kCategories = [
   'Alimentation',
   'Transport',
