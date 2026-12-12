@@ -44,6 +44,8 @@ class AuthProvider extends ChangeNotifier {
 
   /// Inscription : nom, email, mot de passe (haché avec sel).
   /// Retourne null si tout va bien, sinon le message d'erreur.
+  /// La session n'est PAS ouverte : le compte doit être vérifié ensuite
+  /// avec un vrai mot de passe.
   Future<String?> register(String name, String email, String password) async {
     final String? problem = _validate(
       name: name,
@@ -54,14 +56,7 @@ class AuthProvider extends ChangeNotifier {
     if (problem != null) return problem;
     try {
       if (await _db.emailExists(email)) return 'Cet email est déjà utilisé.';
-      final int id = await _db.createUser(
-        name: name,
-        email: email,
-        password: password,
-      );
-      await _db.saveSession(id);
-      final Map<String, dynamic>? user = await _db.userById(id);
-      await _openSession(user!);
+      await _db.createUser(name: name, email: email, password: password);
       return null;
     } catch (error) {
       debugPrint('Inscription impossible : $error');

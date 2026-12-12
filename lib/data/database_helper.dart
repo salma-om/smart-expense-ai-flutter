@@ -1,20 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
-
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
-
 import '../models/expense.dart';
 
-/// Base locale `smart_expense.db` (multi-utilisateurs) :
-/// * `users`        — comptes, mot de passe haché (PBKDF2 + sel) ;
-/// * `expenses`     — dépenses, toujours rattachées à un `user_id` ;
-/// * `budgets`      — un seul budget par (utilisateur, mois, année) ;
-/// * `user_session` — la session en cours (une seule ligne).
-///
-/// Les clés étrangères sont activées à chaque ouverture et AUCUNE donnée de
-/// démonstration n'est créée : la base démarre vide.
+
 class DatabaseHelper {
   DatabaseHelper._();
   static final DatabaseHelper instance = DatabaseHelper._();
@@ -134,7 +125,7 @@ class DatabaseHelper {
     return user;
   }
 
-  /// L'utilisateur [id] (sans son empreinte).
+  /// L'utilisateur [id] 
   Future<Map<String, dynamic>?> userById(int id) async {
     final Database db = await database;
     final List<Map<String, dynamic>> rows = await db.query(
@@ -151,7 +142,7 @@ class DatabaseHelper {
   // Session (conservée dans le fichier privé de l'application)
   // ---------------------------------------------------------------------------
 
-  /// Enregistre l'utilisateur connecté (une seule ligne au maximum).
+  /// Enregistre l'utilisateur connecté
   Future<void> saveSession(int userId) async {
     final Database db = await database;
     await db.transaction((Transaction txn) async {

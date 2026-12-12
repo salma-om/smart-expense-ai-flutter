@@ -21,6 +21,8 @@ class _AuthScreenState extends State<AuthScreen> {
   _Mode _mode = _Mode.login;
   bool _busy = false;
   String? _error;
+  // Message de confirmation (inscription réussie), affiché en vert.
+  String? _notice;
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -39,6 +41,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _submit() async {
     setState(() {
       _error = null;
+      _notice = null;
       _busy = true;
     });
     final AuthProvider auth = context.read<AuthProvider>();
@@ -50,6 +53,17 @@ class _AuthScreenState extends State<AuthScreen> {
             _passwordController.text,
           );
     if (!mounted) return; // session ouverte : la page a changé.
+    // Inscription réussie : retour à la connexion (l'email reste rempli,
+    // le mot de passe est à ressaisir pour prouver le compte).
+    if (!_isLogin && message == null) {
+      setState(() {
+        _busy = false;
+        _mode = _Mode.login;
+        _notice = 'Compte créé. Connecte-toi pour continuer.';
+        _passwordController.clear();
+      });
+      return;
+    }
     setState(() {
       _busy = false;
       _error = message;
@@ -60,6 +74,7 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       _mode = _isLogin ? _Mode.register : _Mode.login;
       _error = null;
+      _notice = null;
     });
   }
 
@@ -123,7 +138,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         autocorrect: false,
-                        decoration: _input('Ex. farah@exemple.com'),
+                        decoration: _input('Ex. ghizlane@gmail.com'),
                       ),
                       const SizedBox(height: 17),
                       _label('Mot de passe'),
@@ -153,16 +168,16 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 ),
 
-                // Message d'erreur.
-                if (_error != null)
+                // Message d'erreur (rouge) ou de confirmation (vert).
+                if (_error != null || _notice != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      _error!,
-                      style: const TextStyle(
+                      _error ?? _notice!,
+                      style: TextStyle(
                         fontSize: 11,
                         height: 1.6,
-                        color: AppColors.red,
+                        color: _error != null ? AppColors.red : AppColors.green,
                       ),
                     ),
                   ),

@@ -10,6 +10,7 @@ import 'theme/app_theme.dart';
 
 void main() {
   // Base et providers créés UNE SEULE fois, partagés par toutes les pages.
+  // Connexion SQLite : sqflite natif (Android / iOS / macOS).
   final DatabaseHelper database = DatabaseHelper.instance;
   final ExpenseProvider expenses = ExpenseProvider(database: database);
 
@@ -26,10 +27,6 @@ void main() {
   );
 }
 
-/// Racine de l'application : thème unique et choix de la page selon la
-/// session. Sans utilisateur connecté, seul l'écran de connexion s'affiche :
-/// le provider de dépenses est vide au démarrage et ne se remplit qu'après
-/// l'ouverture d'une session.
 class SmartExpenseApp extends StatelessWidget {
   const SmartExpenseApp({super.key});
 
