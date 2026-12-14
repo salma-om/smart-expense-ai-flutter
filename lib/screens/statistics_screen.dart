@@ -7,6 +7,7 @@ import '../models/stats_models.dart';
 import '../providers/expense_provider.dart';
 import '../services/chart_data.dart';
 import '../services/stats_calculator.dart';
+import '../services/stats_insights.dart';
 import '../theme/app_theme.dart';
 import '../utils/dashboard_helpers.dart';
 import '../widgets/dashboard/month_selector.dart';
@@ -18,6 +19,7 @@ import '../widgets/stats/category_expenses_sheet.dart';
 import '../widgets/stats/category_totals_card.dart';
 import '../widgets/stats/category_trend_chart.dart';
 import '../widgets/stats/comparison_card.dart';
+import '../widgets/stats/observations_card.dart';
 import '../widgets/stats/period_total_card.dart';
 import '../widgets/stats/stats_empty_state.dart';
 import '../widgets/stats/stats_highlights.dart';
@@ -191,6 +193,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     comparison: comparison,
                     labelA: DashboardHelpers.monthLabel(_effectiveReferenceKey),
                     labelB: monthLabel,
+                  ),
+                  const SectionHeader(title: 'Observations'),
+                  ObservationsCard(
+                    observations: buildObservations(comparison, categories),
+                    referenceLabel: DashboardHelpers.monthLabel(
+                      _effectiveReferenceKey,
+                    ),
                   ),
                 ],
               ),

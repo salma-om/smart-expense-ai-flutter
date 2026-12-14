@@ -245,6 +245,28 @@ void main() {
     );
   });
 
+  testWidgets('observations étiquetées « simulation locale »', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(200, 'Transport', lastMonth))
+      ..add(e(260, 'Transport', thisMonth));
+    await tester.pumpWidget(wrap(provider));
+
+    final Finder label = find.byKey(const Key('simulation-label'));
+    expect(label, findsOneWidget);
+    expect(
+      find.descendant(of: label, matching: find.text('simulation locale')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Transport a augmenté de 30 %'), findsOneWidget);
+
+    // Même sans observation, l'étiquette reste affichée.
+    await tester.pumpWidget(wrap(ExpenseProvider()));
+    expect(label, findsOneWidget);
+  });
+
   group('libellés des écarts', () {
     test('MAD signé', () {
       expect(deltaMadLabel(40), '+40,00 MAD');
