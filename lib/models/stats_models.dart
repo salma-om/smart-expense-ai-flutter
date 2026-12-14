@@ -8,7 +8,7 @@ class StatsPeriod {
   final int month;
 
   StatsPeriod(this.year, this.month)
-      : assert(month >= 1 && month <= 12, 'mois hors de 1..12');
+    : assert(month >= 1 && month <= 12, 'mois hors de 1..12');
 
   /// « 2026-12 » -> StatsPeriod(2026, 12).
   factory StatsPeriod.fromKey(String monthKey) {

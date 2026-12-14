@@ -10,9 +10,12 @@ import '../theme/app_theme.dart';
 import '../utils/dashboard_helpers.dart';
 import '../widgets/dashboard/month_selector.dart';
 import '../widgets/dashboard/section_header.dart';
+import '../widgets/stats/budget_gauge.dart';
+import '../widgets/stats/category_expenses_sheet.dart';
 import '../widgets/stats/category_totals_card.dart';
 import '../widgets/stats/comparison_card.dart';
 import '../widgets/stats/period_total_card.dart';
+import '../widgets/stats/stats_highlights.dart';
 
 /// Écran Statistiques : totaux du mois par catégorie et comparaison avec
 /// un autre mois. Les dépenses viennent d'ExpenseProvider (déjà limitées à
@@ -20,7 +23,10 @@ import '../widgets/stats/period_total_card.dart';
 /// `context.watch` reconstruit l'écran après chaque ajout, modification
 /// ou suppression.
 class StatisticsScreen extends StatefulWidget {
-  const StatisticsScreen({super.key});
+  const StatisticsScreen({super.key, this.onOpenSettings});
+
+  /// Ouvre l'onglet Paramètres (lien « Budget non défini »).
+  final VoidCallback? onOpenSettings;
 
   @override
   State<StatisticsScreen> createState() => _StatisticsScreenState();
@@ -38,15 +44,18 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Expense> all = context.watch<ExpenseProvider>().allExpenses;
+    final ExpenseProvider provider = context.watch<ExpenseProvider>();
+    final List<Expense> all = provider.allExpenses;
 
     final StatsPeriod period = StatsPeriod.fromKey(_monthKey);
     final StatsPeriod reference = StatsPeriod.fromKey(_effectiveReferenceKey);
     final List<Expense> inPeriod = filterByPeriod(all, period);
     final double total = totalOf(inPeriod);
     final List<CategoryTotal> categories = totalsByCategory(inPeriod);
-    final PeriodComparison comparison =
-        comparePeriods(all, reference, period);
+    final PeriodComparison comparison = comparePeriods(all, reference, period);
+    final double budget = provider.budgetFor(_monthKey);
+    final Expense? largest = largestExpense(inPeriod);
+    final String monthLabel = DashboardHelpers.monthLabel(_monthKey);
 
     return Scaffold(
       body: SafeArea(
@@ -70,17 +79,41 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   const SizedBox(height: 14),
                   MonthSelector(
                     monthKey: _monthKey,
-                    onChanged: (String key) =>
-                        setState(() => _monthKey = key),
+                    onChanged: (String key) => setState(() => _monthKey = key),
                   ),
                   const SizedBox(height: 12),
                   PeriodTotalCard(
                     total: total,
                     count: inPeriod.length,
-                    monthLabel: DashboardHelpers.monthLabel(_monthKey),
+                    monthLabel: monthLabel,
                   ),
+                  const SizedBox(height: 12),
+                  BudgetGauge(
+                    hasBudget: provider.hasBudget(_monthKey),
+                    budget: budget,
+                    spent: total,
+                    ratio: budgetRatio(total, budget),
+                    isOver: isOverBudget(total, budget),
+                    onOpenSettings: widget.onOpenSettings,
+                  ),
+                  if (categories.isNotEmpty && largest != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    StatsHighlights(
+                      dominant: categories.first,
+                      largest: largest,
+                    ),
+                  ],
                   const SectionHeader(title: 'Par catégorie'),
-                  CategoryTotalsCard(categories: categories, total: total),
+                  CategoryTotalsCard(
+                    categories: categories,
+                    total: total,
+                    onCategoryTap: (String category) => showCategoryExpenses(
+                      context,
+                      category: category,
+                      monthLabel: monthLabel,
+                      expenses: expensesInCategory(inPeriod, category),
+                    ),
+                  ),
                   SectionHeader(
                     title: 'Comparaison',
                     action: _referenceKey == null
@@ -109,7 +142,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   ComparisonCard(
                     comparison: comparison,
                     labelA: DashboardHelpers.monthLabel(_effectiveReferenceKey),
-                    labelB: DashboardHelpers.monthLabel(_monthKey),
+                    labelB: monthLabel,
                   ),
                 ],
               ),

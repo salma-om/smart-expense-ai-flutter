@@ -12,11 +12,13 @@ import 'stats_empty_state.dart';
 class CategoryTotalsCard extends StatelessWidget {
   final List<CategoryTotal> categories;
   final double total;
+  final ValueChanged<String>? onCategoryTap; // ouvre le détail (B7)
 
   const CategoryTotalsCard({
     super.key,
     required this.categories,
     required this.total,
+    this.onCategoryTap,
   });
 
   @override
@@ -25,7 +27,8 @@ class CategoryTotalsCard extends StatelessWidget {
       return const DashboardPanel(
         child: StatsEmptyState(
           key: Key('stats-empty'),
-          message: 'Aucune dépense sur ce mois.\n'
+          message:
+              'Aucune dépense sur ce mois.\n'
               'Ajoutez une dépense pour voir vos statistiques.',
         ),
       );
@@ -34,7 +37,14 @@ class CategoryTotalsCard extends StatelessWidget {
       child: Column(
         children: <Widget>[
           for (final CategoryTotal category in categories)
-            CategoryRow(data: category),
+            InkWell(
+              key: ValueKey<String>('category-${category.category}'),
+              onTap: onCategoryTap == null
+                  ? null
+                  : () => onCategoryTap!(category.category),
+              borderRadius: BorderRadius.circular(10),
+              child: CategoryRow(data: category),
+            ),
           const SizedBox(height: 6),
           const Divider(height: 1, color: AppColors.divider),
           const SizedBox(height: 9),

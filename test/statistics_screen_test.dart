@@ -8,6 +8,8 @@ import 'package:smartexpense_dashboard/screens/statistics_screen.dart';
 import 'package:smartexpense_dashboard/theme/app_theme.dart';
 import 'package:smartexpense_dashboard/utils/dashboard_helpers.dart';
 import 'package:smartexpense_dashboard/utils/stats_format.dart';
+import 'package:smartexpense_dashboard/widgets/expense_tile.dart';
+import 'package:smartexpense_dashboard/widgets/stats/category_expenses_sheet.dart';
 
 /// Tests de l'écran Statistiques (critères d'acceptation de la spec produit).
 void main() {
@@ -16,11 +18,11 @@ void main() {
   final DateTime lastMonth = DateTime(now.year, now.month - 1, 2);
 
   Expense e(double amount, String category, DateTime date) => Expense(
-        description: 'démo',
-        amountMad: amount,
-        date: date,
-        category: category,
-      );
+    description: 'démo',
+    amountMad: amount,
+    date: date,
+    category: category,
+  );
 
   void useTallSurface(WidgetTester tester) {
     tester.view.physicalSize = const Size(1290, 4560);
@@ -108,6 +110,99 @@ void main() {
     // Transport +30 %, Santé absente du mois de référence : « nouveau ».
     expect(find.text('+30 %'), findsOneWidget);
     expect(find.text('nouveau'), findsOneWidget);
+  });
+
+  testWidgets('écarts colorés : hausse en rouge, baisse en vert', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(100, 'Transport', lastMonth))
+      ..add(e(50, 'Loisirs & sorties', lastMonth))
+      ..add(e(130, 'Transport', thisMonth));
+    await tester.pumpWidget(wrap(provider));
+
+    Color colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style!.color!;
+    expect(colorOf('+30,00 MAD'), AppColors.red);
+    expect(colorOf('-50,00 MAD'), AppColors.green);
+    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_downward_rounded), findsWidgets);
+  });
+
+  testWidgets('budget non défini : message et lien vers Paramètres', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    bool opened = false;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ExpenseProvider>.value(
+        value: ExpenseProvider(),
+        child: MaterialApp(
+          home: StatisticsScreen(onOpenSettings: () => opened = true),
+        ),
+      ),
+    );
+
+    expect(find.text('Budget non défini'), findsOneWidget);
+    await tester.tap(find.text('Paramètres'));
+    expect(opened, isTrue);
+  });
+
+  testWidgets('budget dépassé : alerte sur la jauge', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(120, 'Transport', thisMonth))
+      ..setBudget(ExpenseProvider.monthKeyOf(now), 100);
+    await tester.pumpWidget(wrap(provider));
+
+    expect(find.byKey(const Key('budget-gauge')), findsOneWidget);
+    expect(find.byKey(const Key('budget-over')), findsOneWidget);
+    expect(find.textContaining('Budget dépassé de 20,00 MAD'), findsOneWidget);
+
+    provider.setBudget(ExpenseProvider.monthKeyOf(now), 500);
+    await tester.pump();
+    expect(find.byKey(const Key('budget-over')), findsNothing);
+  });
+
+  testWidgets('cartes de synthèse et détail d\'une catégorie', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(
+        Expense(
+          description: 'Taxi aéroport',
+          amountMad: 300,
+          date: thisMonth,
+          category: 'Transport',
+        ),
+      )
+      ..add(e(20, 'Transport', thisMonth))
+      ..add(e(80, 'Alimentation', thisMonth));
+    await tester.pumpWidget(wrap(provider));
+
+    final Finder dominant = find.byKey(const Key('highlight-dominant'));
+    expect(
+      find.descendant(of: dominant, matching: find.text('Transport')),
+      findsOneWidget,
+    );
+    expect(find.text('Taxi aéroport'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('category-Transport')));
+    await tester.pumpAndSettle();
+    final Finder sheet = find.byType(CategoryExpensesSheet);
+    expect(sheet, findsOneWidget);
+    expect(
+      find.descendant(of: sheet, matching: find.byType(ExpenseTile)),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.textContaining('2 dépenses')),
+      findsOneWidget,
+    );
   });
 
   group('libellés des écarts', () {

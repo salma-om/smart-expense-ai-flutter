@@ -144,21 +144,35 @@ class _Delta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Hausse de dépense = rouge, baisse = vert, stable = neutre.
+    final int cents = (deltaMad * 100).round();
+    final (Color color, IconData? icon) = cents > 0
+        ? (AppColors.red, Icons.arrow_upward_rounded)
+        : cents < 0
+        ? (AppColors.green, Icons.arrow_downward_rounded)
+        : (AppColors.muted, null);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: <Widget>[
-        Text(
-          deltaMadLabel(deltaMad),
-          style: TextStyle(
-            fontSize: strong ? 13 : 12,
-            fontWeight: FontWeight.w700,
-            color: AppColors.ink,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (icon != null) Icon(icon, size: strong ? 15 : 13, color: color),
+            Text(
+              deltaMadLabel(deltaMad),
+              style: TextStyle(
+                fontSize: strong ? 13 : 12,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 2),
         Text(
           deltaPctLabel(deltaPct, compared: compared),
-          style: const TextStyle(fontSize: 10, color: AppColors.muted),
+          style: TextStyle(fontSize: 10, color: color),
         ),
       ],
     );

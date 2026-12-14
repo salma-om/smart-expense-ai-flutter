@@ -85,7 +85,7 @@ class _MainShellState extends State<MainShell> {
         onEditExpense: _openEditor,
       ),
       const ExpensesScreen(),
-      const StatisticsScreen(),
+      StatisticsScreen(onOpenSettings: () => _go(3)),
       const _EmptyTab(title: 'Paramètres'),
     ];
 
