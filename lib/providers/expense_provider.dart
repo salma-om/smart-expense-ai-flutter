@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/database_helper.dart';
+import '../data/expense_settings.dart';
 import '../models/budget_status.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
@@ -21,34 +22,55 @@ class ExpenseProvider extends ChangeNotifier {
 
   bool get isSignedIn => _userId != null;
 
-  
+  // Les règles personnalisées appartiennent à la session, sans table dédiée.
+  ExpenseSettings _settings = ExpenseSettings();
+  ExpenseSettings get settings => _settings;
+
+  String _selectedMonth = monthKeyOf(DateTime.now());
+  String get selectedMonth => _selectedMonth;
+
+  void selectMonth(String key) {
+    if (key == _selectedMonth) return;
+    _selectedMonth = key;
+    notifyListeners();
+  }
+
   Future<void> loadForUser(int userId) async {
     clear();
     _userId = userId;
+    final settings = _settings;
     final DatabaseHelper? db = _db;
     if (db == null) {
       notifyListeners();
       return;
     }
     try {
-      _expenses.addAll(await db.expensesOf(userId));
-      for (final Map<String, dynamic> row in await db.budgetsOf(userId)) {
+      final expenses = await db.expensesOf(userId);
+      final budgetRows = await db.budgetsOf(userId);
+      final nextId = await db.nextExpenseId();
+      // Les lectures d'une session fermée ne doivent pas remplir la suivante.
+      if (!identical(settings, _settings)) return;
+
+      _expenses.addAll(expenses);
+      for (final row in budgetRows) {
         final int year = row['year'] as int;
         final int month = row['month'] as int;
         _budgets['$year-${month.toString().padLeft(2, '0')}'] =
             (row['amount_mad'] as num).toDouble();
       }
       // La table des ids est partagée entre utilisateurs.
-      _nextId = await db.nextExpenseId();
+      _nextId = nextId;
     } catch (error) {
       debugPrint('Chargement SQLite impossible : $error');
     }
-    notifyListeners();
+    if (identical(settings, _settings)) notifyListeners();
   }
 
   void clear() {
     _expenses.clear();
     _budgets.clear();
+    _settings = ExpenseSettings();
+    _selectedMonth = monthKeyOf(DateTime.now());
     _nextId = 1;
     _userId = null;
     _search = '';
@@ -244,13 +266,20 @@ class ExpenseProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Un seul budget par (utilisateur, mois, année) : la base le garantit.
-  void setBudget(String monthKey, double value) {
+  Future<void> setBudget(String monthKey, double value) async {
     final double stored = value < 0 ? 0 : value;
+    final DatabaseHelper? db = _db;
+    if (db != null) {
+      final int? userId = _userId;
+      if (userId == null) throw StateError('Session fermée');
+      final settings = _settings;
+      final parts = _monthParts(monthKey);
+      // Attendre la transaction avant d’afficher le nouveau budget.
+      await db.saveBudget(userId, parts.month, parts.year, stored);
+      if (!identical(settings, _settings)) return;
+    }
     _budgets[monthKey] = stored;
     notifyListeners();
-    final ({int year, int month}) parts = _monthParts(monthKey);
-    _persist((DatabaseHelper db, int userId) =>
-        db.saveBudget(userId, parts.month, parts.year, stored));
   }
 
   /// Budget du mois, 0 si aucun budget n'a été défini.

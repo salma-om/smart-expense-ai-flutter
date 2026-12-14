@@ -169,6 +169,15 @@ class DashboardHelpers {
   // Montants et pourcentages
   // ---------------------------------------------------------------------------
 
+  /// Montant positif en MAD, saisi avec un point ou une virgule.
+  static double? parsePositiveMad(String input) {
+    final text = input.trim();
+    if (!RegExp(r'^[0-9]+([.,][0-9]{1,2})?$').hasMatch(text)) return null;
+    final amount = double.tryParse(text.replaceAll(',', '.'));
+    if (amount == null || amount <= 0 || amount > 10000000) return null;
+    return amount;
+  }
+
   /// « 1365 » -> « 1 365,00 MAD » (deux décimales, virgule française).
   static String formatMad(double amount, {bool withSuffix = true}) {
     final bool negative = amount < -0.004;

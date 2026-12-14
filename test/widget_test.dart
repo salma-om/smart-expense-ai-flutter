@@ -43,11 +43,11 @@ void main() {
     expect(find.text('Stats'), findsOneWidget);
     expect(find.byKey(const Key('tab-add')), findsOneWidget);
 
-    // Paramètres reste une page vide (en préparation). Elle est hors écran
-    // dans l'IndexedStack, d'où skipOffstage: false.
+    // Plus aucun onglet « en préparation » : Statistiques et Paramètres
+    // sont branchés.
     expect(
       find.textContaining('en préparation', skipOffstage: false),
-      findsOneWidget,
+      findsNothing,
     );
 
     // Changer d'onglet ne lève aucune erreur (IndexedStack garde les pages).
@@ -56,6 +56,8 @@ void main() {
     expect(find.text('Statistiques'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey<String>('tab-Paramètres')));
     await tester.pumpAndSettle();
+    expect(find.text('Budget mensuel'), findsOneWidget);
+    expect(find.text('Dictionnaire de catégories'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey<String>('tab-Accueil')));
     await tester.pumpAndSettle();
 

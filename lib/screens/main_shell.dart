@@ -6,6 +6,7 @@ import '../widgets/app_top_bar.dart';
 import 'add_expense_screen.dart';
 import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
+import 'settings_screen.dart';
 import 'statistics_screen.dart';
 
 
@@ -22,6 +23,13 @@ class _MainShellState extends State<MainShell> {
   /// Onglet affiché : 0 = accueil (dashboard), 1 = dépenses,
   /// 2 = statistiques, 3 = paramètres.
   int _index = 0;
+  final _settingsScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _settingsScrollController.dispose();
+    super.dispose();
+  }
 
   /// Position de l'onglet courant dans la barre du bas (le bouton
   /// « Ajouter » occupe la position 2 et n'est jamais « sélectionné »).
@@ -35,7 +43,15 @@ class _MainShellState extends State<MainShell> {
 
   void _go(int index) {
     if (index == _index) return;
+    FocusScope.of(context).unfocus();
     setState(() => _index = index);
+  }
+
+  void _openBudgetSettings() {
+    _go(3);
+    if (_settingsScrollController.hasClients) {
+      _settingsScrollController.jumpTo(0);
+    }
   }
 
   /// Ouvre le formulaire d'ajout par-dessus l'écran courant.
@@ -81,12 +97,12 @@ class _MainShellState extends State<MainShell> {
       DashboardScreen(
         onSeeAllCategories: () => _go(2),
         onSeeAllExpenses: () => _go(1),
-        onOpenSettings: () => _go(3),
+        onOpenSettings: _openBudgetSettings,
         onEditExpense: _openEditor,
       ),
       const ExpensesScreen(),
-      StatisticsScreen(onOpenSettings: () => _go(3)),
-      const _EmptyTab(title: 'Paramètres'),
+      StatisticsScreen(onOpenSettings: _openBudgetSettings),
+      SettingsScreen(scrollController: _settingsScrollController),
     ];
 
     return Scaffold(
@@ -119,49 +135,6 @@ class _MainShellState extends State<MainShell> {
         Icons.logout_rounded,
         size: 19,
         color: AppColors.ink,
-      ),
-    );
-  }
-}
-
-/// Page vide des onglets en préparation (Statistiques, Paramètres).
-/// Rien à faire dessus : les autres membres du groupe les rempliront.
-class _EmptyTab extends StatelessWidget {
-  final String title;
-
-  const _EmptyTab({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(
-                Icons.construction_rounded,
-                size: 42,
-                color: AppColors.muted,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Page en préparation par l\'équipe.',
-                style: TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
