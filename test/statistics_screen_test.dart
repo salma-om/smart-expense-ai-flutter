@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -201,6 +202,45 @@ void main() {
     );
     expect(
       find.descendant(of: sheet, matching: find.textContaining('2 dépenses')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('graphiques : anneau et évolution d\'une catégorie choisie', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(300, 'Transport', thisMonth))
+      ..add(e(100, 'Alimentation', thisMonth))
+      ..add(e(50, 'Alimentation', lastMonth));
+    await tester.pumpWidget(wrap(provider));
+
+    expect(find.byType(PieChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
+
+    // Par défaut : la catégorie dominante du mois.
+    DropdownButton<String> dropdown() => tester.widget<DropdownButton<String>>(
+      find.byKey(const Key('trend-category')),
+    );
+    expect(dropdown().value, 'Transport');
+
+    await tester.tap(find.byKey(const Key('trend-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alimentation').last);
+    await tester.pumpAndSettle();
+    expect(dropdown().value, 'Alimentation');
+  });
+
+  testWidgets('sans dépense : pas d\'anneau, message pour l\'évolution', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    await tester.pumpWidget(wrap(ExpenseProvider()));
+    expect(find.byType(PieChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
+    expect(
+      find.text('Aucune dépense sur les 6 derniers mois.'),
       findsOneWidget,
     );
   });

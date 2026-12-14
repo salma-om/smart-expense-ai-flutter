@@ -5,16 +5,21 @@ import '../models/category_total.dart';
 import '../models/expense.dart';
 import '../models/stats_models.dart';
 import '../providers/expense_provider.dart';
+import '../services/chart_data.dart';
 import '../services/stats_calculator.dart';
 import '../theme/app_theme.dart';
 import '../utils/dashboard_helpers.dart';
 import '../widgets/dashboard/month_selector.dart';
+import '../widgets/dashboard/panel.dart';
 import '../widgets/dashboard/section_header.dart';
 import '../widgets/stats/budget_gauge.dart';
+import '../widgets/stats/category_donut.dart';
 import '../widgets/stats/category_expenses_sheet.dart';
 import '../widgets/stats/category_totals_card.dart';
+import '../widgets/stats/category_trend_chart.dart';
 import '../widgets/stats/comparison_card.dart';
 import '../widgets/stats/period_total_card.dart';
+import '../widgets/stats/stats_empty_state.dart';
 import '../widgets/stats/stats_highlights.dart';
 
 /// Écran Statistiques : totaux du mois par catégorie et comparaison avec
@@ -39,6 +44,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   /// Mois de référence choisi à la main ; null = le mois précédent.
   String? _referenceKey;
 
+  /// Catégorie de la courbe d'évolution ; null = la dominante du mois.
+  String? _trendCategory;
+
+  /// Nombre de mois de la courbe d'évolution.
+  static const int _trendMonths = 6;
+
   String get _effectiveReferenceKey =>
       _referenceKey ?? DashboardHelpers.previousMonthKey(_monthKey);
 
@@ -56,6 +67,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final double budget = provider.budgetFor(_monthKey);
     final Expense? largest = largestExpense(inPeriod);
     final String monthLabel = DashboardHelpers.monthLabel(_monthKey);
+    final List<String> trendChoices = trendCategories(
+      all,
+      period,
+      months: _trendMonths,
+    );
+    final String? trendCategory = _pickTrendCategory(trendChoices, categories);
 
     return Scaffold(
       body: SafeArea(
@@ -114,6 +131,37 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                       expenses: expensesInCategory(inPeriod, category),
                     ),
                   ),
+                  if (categories.isNotEmpty) ...<Widget>[
+                    const SectionHeader(title: 'Répartition'),
+                    CategoryDonut(
+                      slices: donutSlices(categories),
+                      total: total,
+                    ),
+                  ],
+                  const SectionHeader(
+                    title: 'Évolution d\'une catégorie',
+                    trailing: '$_trendMonths mois',
+                  ),
+                  if (trendCategory == null)
+                    const DashboardPanel(
+                      child: StatsEmptyState(
+                        icon: Icons.show_chart_rounded,
+                        message: 'Aucune dépense sur les 6 derniers mois.',
+                      ),
+                    )
+                  else
+                    CategoryTrendChart(
+                      categories: trendChoices,
+                      category: trendCategory,
+                      points: categoryTrend(
+                        all,
+                        trendCategory,
+                        period,
+                        months: _trendMonths,
+                      ),
+                      onCategoryChanged: (String c) =>
+                          setState(() => _trendCategory = c),
+                    ),
                   SectionHeader(
                     title: 'Comparaison',
                     action: _referenceKey == null
@@ -151,5 +199,20 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         ),
       ),
     );
+  }
+
+  /// Catégorie choisie si elle existe encore sur la fenêtre, sinon la
+  /// dominante du mois, sinon la plus coûteuse de la fenêtre.
+  String? _pickTrendCategory(
+    List<String> choices,
+    List<CategoryTotal> monthTotals,
+  ) {
+    if (choices.isEmpty) return null;
+    if (choices.contains(_trendCategory)) return _trendCategory;
+    if (monthTotals.isNotEmpty &&
+        choices.contains(monthTotals.first.category)) {
+      return monthTotals.first.category;
+    }
+    return choices.first;
   }
 }

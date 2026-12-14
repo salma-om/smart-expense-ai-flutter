@@ -84,3 +84,30 @@ class PeriodComparison {
     required this.byCategory,
   });
 }
+
+/// Part de l'anneau de répartition.
+class DonutSlice {
+  final String label;
+  final double amountMad;
+
+  /// Part du total, entre 0 et 1.
+  final double share;
+
+  /// Vrai pour la part qui regroupe les petites catégories.
+  final bool isGroup;
+
+  const DonutSlice({
+    required this.label,
+    required this.amountMad,
+    required this.share,
+    this.isGroup = false,
+  });
+}
+
+/// Total d'une catégorie sur un mois (courbe d'évolution).
+class TrendPoint {
+  final StatsPeriod period;
+  final double totalMad;
+
+  const TrendPoint({required this.period, required this.totalMad});
+}

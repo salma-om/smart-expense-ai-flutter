@@ -25,7 +25,7 @@ Complète `statistiques-produit.md` et `statistiques-technique.md`. Plan validé
 | E9 | On réutilise `MonthSelector` pour choisir les périodes A et B. |
 | E10 | Pas d'`intl` : on utilise `formatMad`. |
 | E11 | Une période va du 1er à 00:00 inclus au 1er du mois suivant à 00:00 exclu. Cela couvre les dates avec ou sans heure. |
-| E12 | Pour les graphiques : `fl_chart` (version choisie à l'étape 5) ou `CustomPaint`. |
+| E12 | Graphiques avec `fl_chart` ^1.3.2 (décision du 2026-12-14). Pas de second graphique 6 mois global (déjà dans le tableau de bord) : anneau de répartition + évolution d'une catégorie choisie. |
 | — | `test/widget_test.dart` échouait déjà (il cherchait « en préparation »). Il est corrigé à l'étape 3, avec l'accord de l'équipe. |
 
 ## Étapes (un commit chacune)
