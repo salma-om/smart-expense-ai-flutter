@@ -6,6 +6,7 @@ import '../widgets/app_top_bar.dart';
 import 'add_expense_screen.dart';
 import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
+import 'statistics_screen.dart';
 
 
 class MainShell extends StatefulWidget {
@@ -84,7 +85,7 @@ class _MainShellState extends State<MainShell> {
         onEditExpense: _openEditor,
       ),
       const ExpensesScreen(),
-      const _EmptyTab(title: 'Statistiques'),
+      const StatisticsScreen(),
       const _EmptyTab(title: 'Paramètres'),
     ];
 

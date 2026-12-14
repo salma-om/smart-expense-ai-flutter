@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'package:smartexpense_dashboard/models/expense.dart';
+import 'package:smartexpense_dashboard/providers/expense_provider.dart';
+import 'package:smartexpense_dashboard/screens/statistics_screen.dart';
+import 'package:smartexpense_dashboard/theme/app_theme.dart';
+import 'package:smartexpense_dashboard/utils/dashboard_helpers.dart';
+import 'package:smartexpense_dashboard/utils/stats_format.dart';
+
+/// Tests de l'écran Statistiques (critères d'acceptation de la spec produit).
+void main() {
+  final DateTime now = DateTime.now();
+  final DateTime thisMonth = DateTime(now.year, now.month, 2);
+  final DateTime lastMonth = DateTime(now.year, now.month - 1, 2);
+
+  Expense e(double amount, String category, DateTime date) => Expense(
+        description: 'démo',
+        amountMad: amount,
+        date: date,
+        category: category,
+      );
+
+  void useTallSurface(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1290, 4560);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  Widget wrap(ExpenseProvider provider) {
+    return ChangeNotifierProvider<ExpenseProvider>.value(
+      value: provider,
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: const StatisticsScreen(),
+      ),
+    );
+  }
+
+  String totalText(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const Key('stats-total'))).data!;
+
+  testWidgets('période vide : message clair, aucun plantage', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    await tester.pumpWidget(wrap(ExpenseProvider()));
+
+    expect(find.byKey(const Key('stats-empty')), findsOneWidget);
+    expect(find.text('Aucune dépense sur ces deux mois.'), findsOneWidget);
+    expect(totalText(tester), '0,00 MAD');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('changer de mois change les totaux', (WidgetTester tester) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(100, 'Transport', thisMonth))
+      ..add(e(40, 'Alimentation', lastMonth));
+    await tester.pumpWidget(wrap(provider));
+
+    expect(totalText(tester), '100,00 MAD');
+
+    // Flèche « mois précédent » du sélecteur principal (le premier).
+    await tester.tap(find.byKey(const Key('previous-month')).first);
+    await tester.pumpAndSettle();
+    expect(totalText(tester), '40,00 MAD');
+  });
+
+  testWidgets('ajouter une dépense met les statistiques à jour', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider();
+    await tester.pumpWidget(wrap(provider));
+    expect(totalText(tester), '0,00 MAD');
+
+    provider.add(e(1250, 'Logement & charges', thisMonth));
+    await tester.pump();
+
+    expect(totalText(tester), DashboardHelpers.formatMad(1250));
+    expect(find.byKey(const Key('stats-empty')), findsNothing);
+    expect(find.text('Logement & charges'), findsWidgets);
+  });
+
+  testWidgets('comparaison : catégorie présente d\'un seul côté', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(200, 'Transport', lastMonth))
+      ..add(e(260, 'Transport', thisMonth))
+      ..add(e(80, 'Santé', thisMonth));
+    await tester.pumpWidget(wrap(provider));
+
+    // Global : 200 -> 340, soit +140 MAD et +70 %.
+    final Finder total = find.byKey(const Key('comparison-total-delta'));
+    expect(
+      find.descendant(of: total, matching: find.text('+140,00 MAD')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: total, matching: find.text('+70 %')),
+      findsOneWidget,
+    );
+    // Transport +30 %, Santé absente du mois de référence : « nouveau ».
+    expect(find.text('+30 %'), findsOneWidget);
+    expect(find.text('nouveau'), findsOneWidget);
+  });
+
+  group('libellés des écarts', () {
+    test('MAD signé', () {
+      expect(deltaMadLabel(40), '+40,00 MAD');
+      expect(deltaMadLabel(-100), '-100,00 MAD');
+      expect(deltaMadLabel(0), '0,00 MAD');
+    });
+
+    test('pourcentage et référence à 0', () {
+      expect(deltaPctLabel(13.33, compared: 340), '+13 %');
+      expect(deltaPctLabel(-100, compared: 0), '-100 %');
+      expect(deltaPctLabel(0.2, compared: 10), '0 %');
+      expect(deltaPctLabel(null, compared: 80), 'nouveau');
+      expect(deltaPctLabel(null, compared: 0), '—');
+    });
+  });
+}

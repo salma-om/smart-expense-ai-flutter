@@ -43,12 +43,17 @@ void main() {
     expect(find.text('Stats'), findsOneWidget);
     expect(find.byKey(const Key('tab-add')), findsOneWidget);
 
-    // Stats et Paramètres restent des pages vides (en préparation).
-    expect(find.textContaining('en préparation'), findsWidgets);
+    // Paramètres reste une page vide (en préparation). Elle est hors écran
+    // dans l'IndexedStack, d'où skipOffstage: false.
+    expect(
+      find.textContaining('en préparation', skipOffstage: false),
+      findsOneWidget,
+    );
 
     // Changer d'onglet ne lève aucune erreur (IndexedStack garde les pages).
     await tester.tap(find.byKey(const ValueKey<String>('tab-Stats')));
     await tester.pumpAndSettle();
+    expect(find.text('Statistiques'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey<String>('tab-Paramètres')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('tab-Accueil')));
