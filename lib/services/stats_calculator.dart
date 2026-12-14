@@ -116,6 +116,10 @@ double? budgetRatio(double spent, double budget) =>
 bool isOverBudget(double spent, double budget) =>
     toCents(spent) > toCents(budget);
 
+/// Budget restant = budget - dépensé (négatif en cas de dépassement).
+double remainingBudget(double spent, double budget) =>
+    (toCents(budget) - toCents(spent)) / 100;
+
 // ---------------------------------------------------------------------------
 // Interne
 // ---------------------------------------------------------------------------

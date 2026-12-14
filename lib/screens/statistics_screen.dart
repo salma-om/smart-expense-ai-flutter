@@ -111,6 +111,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     hasBudget: provider.hasBudget(_monthKey),
                     budget: budget,
                     spent: total,
+                    remaining: remainingBudget(total, budget),
                     ratio: budgetRatio(total, budget),
                     isOver: isOverBudget(total, budget),
                     onOpenSettings: widget.onOpenSettings,

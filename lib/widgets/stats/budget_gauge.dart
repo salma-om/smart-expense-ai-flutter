@@ -11,6 +11,9 @@ class BudgetGauge extends StatelessWidget {
   final double budget;
   final double spent;
 
+  /// Budget - dépensé, négatif en cas de dépassement.
+  final double remaining;
+
   /// Part consommée (1 = 100 %), null si le budget vaut 0.
   final double? ratio;
   final bool isOver;
@@ -21,6 +24,7 @@ class BudgetGauge extends StatelessWidget {
     required this.hasBudget,
     required this.budget,
     required this.spent,
+    required this.remaining,
     required this.ratio,
     required this.isOver,
     this.onOpenSettings,
@@ -78,6 +82,18 @@ class BudgetGauge extends StatelessWidget {
             '${DashboardHelpers.formatMad(budget)}',
             style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
+          if (!isOver) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'Reste : ${DashboardHelpers.formatMad(remaining)}',
+              key: const Key('budget-remaining'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.green,
+              ),
+            ),
+          ],
           if (isOver) ...<Widget>[
             const SizedBox(height: 10),
             Container(
@@ -99,7 +115,7 @@ class BudgetGauge extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Budget dépassé de '
-                      '${DashboardHelpers.formatMad(spent - budget)}',
+                      '${DashboardHelpers.formatMad(-remaining)}',
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,

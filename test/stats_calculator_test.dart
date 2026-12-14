@@ -217,6 +217,10 @@ void main() {
       expect(isOverBudget(200.01, 200), isTrue);
       expect(isOverBudget(10, 0), isTrue);
       expect(isOverBudget(0, 0), isFalse);
+      expect(remainingBudget(50, 200), 150);
+      expect(remainingBudget(200, 200), 0);
+      expect(remainingBudget(200.01, 200), -0.01);
+      expect(remainingBudget(0.1 + 0.2, 1), 0.7);
     });
   });
 

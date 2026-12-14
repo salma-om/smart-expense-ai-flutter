@@ -9,7 +9,9 @@ import 'package:smartexpense_dashboard/screens/statistics_screen.dart';
 import 'package:smartexpense_dashboard/theme/app_theme.dart';
 import 'package:smartexpense_dashboard/utils/dashboard_helpers.dart';
 import 'package:smartexpense_dashboard/utils/stats_format.dart';
+import 'package:smartexpense_dashboard/widgets/dashboard/category_item.dart';
 import 'package:smartexpense_dashboard/widgets/expense_tile.dart';
+import 'package:smartexpense_dashboard/widgets/stats/category_totals_card.dart';
 import 'package:smartexpense_dashboard/widgets/stats/category_expenses_sheet.dart';
 
 /// Tests de l'écran Statistiques (critères d'acceptation de la spec produit).
@@ -265,6 +267,98 @@ void main() {
     // Même sans observation, l'étiquette reste affichée.
     await tester.pumpWidget(wrap(ExpenseProvider()));
     expect(label, findsOneWidget);
+  });
+
+  testWidgets('budget non dépassé : le reste est affiché sur la jauge', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final String key = ExpenseProvider.monthKeyOf(now);
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(120, 'Transport', thisMonth))
+      ..setBudget(key, 500);
+    await tester.pumpWidget(wrap(provider));
+
+    final Finder remaining = find.byKey(const Key('budget-remaining'));
+    expect(
+      tester.widget<Text>(remaining).data,
+      'Reste : ${DashboardHelpers.formatMad(380)}',
+    );
+    expect(find.byKey(const Key('budget-over')), findsNothing);
+
+    // Budget atteint pile : reste 0, pas de dépassement.
+    provider.add(e(380, 'Santé', thisMonth));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(remaining).data,
+      'Reste : ${DashboardHelpers.formatMad(0)}',
+    );
+
+    // Dépassement : le reste disparaît au profit de l'alerte.
+    provider.add(e(0.5, 'Santé', thisMonth));
+    await tester.pump();
+    expect(remaining, findsNothing);
+    expect(
+      find.text('Budget dépassé de ${DashboardHelpers.formatMad(0.5)}'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('validation : somme des catégories affichées = total affiché', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    // Montants choisis pour piéger les arrondis (0,1 + 0,2, centimes).
+    final ExpenseProvider provider = ExpenseProvider()
+      ..add(e(0.1, 'Alimentation', thisMonth))
+      ..add(e(0.2, 'Alimentation', thisMonth))
+      ..add(e(10.01, 'Études', thisMonth))
+      ..add(e(1250, 'Logement & charges', thisMonth))
+      ..add(e(33.33, 'Transport', thisMonth))
+      ..add(e(33.33, 'Santé', thisMonth))
+      ..add(e(33.34, '', thisMonth))
+      ..add(e(19.99, 'Transport', lastMonth))
+      ..add(e(0.01, 'Santé', lastMonth));
+    await tester.pumpWidget(wrap(provider));
+
+    void expectCoherent() {
+      final List<CategoryRow> rows = tester
+          .widgetList<CategoryRow>(find.byType(CategoryRow))
+          .toList();
+      expect(rows, isNotEmpty);
+      // Chaque ligne affiche exactement son montant.
+      for (final CategoryRow row in rows) {
+        expect(
+          find.descendant(
+            of: find.byWidget(row),
+            matching: find.textContaining(
+              DashboardHelpers.formatMad(row.data.amountMad),
+              findRichText: true,
+            ),
+          ),
+          findsOneWidget,
+        );
+      }
+      final int sumCents = rows.fold<int>(
+        0,
+        (int s, CategoryRow r) => s + (r.data.amountMad * 100).round(),
+      );
+      // Total en haut de l'écran et pied « Total » de la liste.
+      final String expected = DashboardHelpers.formatMad(sumCents / 100);
+      expect(totalText(tester), expected);
+      expect(
+        find.descendant(
+          of: find.byType(CategoryTotalsCard),
+          matching: find.text(expected),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    expectCoherent(); // mois courant
+    await tester.tap(find.byKey(const Key('previous-month')).first);
+    await tester.pumpAndSettle();
+    expectCoherent(); // mois précédent
   });
 
   group('libellés des écarts', () {
