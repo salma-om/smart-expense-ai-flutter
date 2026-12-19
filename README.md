@@ -28,6 +28,13 @@ locaux et base SQLite. Aucune donnée ne quitte le téléphone.
   d'une catégorie sur 6 mois, observations par règles locales (étiquetées
   « simulation locale »).
 
+- **Assistant (chatbot local)** : questions en français sur ses dépenses et
+  planification du budget par catégorie, avec confirmation. Règles locales,
+  aucune IA réelle. Voir la section « Chatbot local » ci-dessous.
+
+- **Limites par catégorie** : créées avec l'Assistant. Alertes de dépassement
+  sur l'accueil et dans Statistiques, liste et suppression dans Paramètres.
+
 ## Prérequis
 
 | Outil | Version testée |
@@ -77,9 +84,94 @@ précis (`git add lib/ test/ docs/`), jamais `git add .`.
 
 
 
+## Chatbot local
+
+Onglet **Assistant** de la barre du bas. Le chatbot fonctionne **sans IA
+réelle** : il applique des règles locales, et rien n'est envoyé sur Internet.
+Chaque réponse porte l'étiquette « simulation locale ». La proposition de
+répartition porte en plus « résultat illustratif ».
+
+### Comment il fonctionne
+
+Chaque message passe par 5 étapes (`lib/services/chatbot_service.dart`) :
+
+1. **Nettoyer** : minuscules, sans accents ni ponctuation, pluriel simple
+   retiré (« Transports ? » devient `transport`).
+2. **Détecter l'intention** : on compte les mots-clés trouvés pour chaque
+   intention (`lib/data/chatbot_rules.dart`). L'intention qui en a le plus
+   gagne. En cas d'égalité, un ordre de priorité fixe départage. Sans aucun
+   mot-clé, l'intention est `inconnu` : message d'aide et 3 exemples
+   cliquables.
+3. **Extraire** la catégorie (nom, synonyme, ou mot-clé du dictionnaire
+   `CategoryRule` existant), la période (« ce mois », « mois dernier »,
+   « en novembre ») et le montant (« 2 000 MAD », « 1500 dh »).
+4. **Calculer** avec `lib/services/expense_calculator.dart`. Ce fichier
+   appelle les fonctions de l'écran Statistiques, sans recopier de
+   formule : le chatbot donne donc toujours les mêmes chiffres.
+5. **Répondre** avec une phrase type remplie avec les chiffres.
+
+| Intention | Exemple |
+|---|---|
+| `total_categorie` | « Combien j'ai dépensé en transport ce mois ? » |
+| `budget_restant` | « Combien il me reste sur mon budget ? » |
+| `categorie_dominante` | « Où je dépense le plus ? » |
+| `comparaison` | « Compare avec le mois dernier » |
+| `planifier_budget` | « J'ai un budget de 2000 MAD » |
+| `aide` | « Que peux-tu faire ? » |
+
+**Planification du budget** (`lib/services/budget_planner_service.dart`) :
+la répartition par défaut est Alimentation 35 %, Transport 15 %, Études 15 %,
+Logement & charges 15 %, Loisirs 10 %, Épargne & imprévus 10 %. Les parts
+s'ajustent par pas de 5 %. Le calcul se fait au centime près : la somme des
+lignes est toujours égale au budget. **Rien n'est enregistré avant
+« Valider »** (ou « oui »). Le budget mensuel existant n'est remplacé que si
+l'utilisateur coche la case prévue. Les limites sont enregistrées dans la
+table `category_budgets` (modèle `CategoryBudget`, séparé du budget mensuel).
+
+Ajouter une langue (arabe, darija) : créer un nouvel objet
+`ChatLanguageRules` dans `chatbot_rules.dart` et l'ajouter à
+`kChatLanguages`. Le nettoyage garde déjà les lettres arabes.
+
+**Limites connues** : la négation n'est pas comprise (« je n'ai rien
+dépensé ») ; le chatbot traite 3 catégories par message au maximum ; un seul
+montant par demande de planification ; l'historique de conversation n'est
+pas enregistré (il disparaît à la déconnexion).
+
+### Comment le tester
+
+Dans l'application :
+
+1. Ajouter quelques dépenses de démonstration (par exemple « Taxi » 30 MAD,
+   « Restaurant » 80 MAD).
+2. Onglet **Assistant** : toucher un des 3 exemples, ou écrire
+   « combien en transports ce mois ? ». Le total doit être le même que dans
+   **Stats**.
+3. Écrire « j'ai un budget de 1000 MAD », ajuster avec −/+ (Valider est
+   désactivé si le total n'est pas 100 %), puis **Valider**.
+4. Vérifier l'alerte « Limite dépassée » sur l'**Accueil** et dans **Stats**,
+   et la liste des limites dans **Paramètres**.
+
+Tests automatiques du chatbot :
+
+```bash
+flutter test test/chatbot_rules_test.dart           # nettoyage, dictionnaire
+flutter test test/chatbot_service_test.dart         # intentions, réponses, confirmation
+flutter test test/budget_planner_service_test.dart  # répartition (somme = budget)
+flutter test test/expense_calculator_test.dart      # mêmes calculs que Statistiques
+flutter test test/chat_screen_test.dart             # écran, carte, même total que Stats
+flutter test test/category_budget_storage_test.dart # enregistrement des limites
+flutter test test/category_limits_ui_test.dart      # alertes accueil / Stats / Paramètres
+```
+
+Décisions produit et plan technique : `docs/chatbot_decisions_produit.md` et
+`docs/chatbot_implementation.md`.
+
 ## Base de données
 
-`smart_expense.db` — tables `users`, `expenses`, `budgets`, `user_session`.
+`smart_expense.db` — tables `users`, `expenses`, `budgets`, `user_session`,
+et depuis la version 2 `category_budgets` (limites par catégorie, ajoutée
+automatiquement à l'ouverture d'une base existante, sans toucher aux autres
+tables).
 Chaque compte ne voit que ses propres données.
 Les budgets sont conservés après la fermeture de l’application. Les règles
 personnalisées sont réinitialisées à la déconnexion ou au redémarrage.
@@ -92,4 +184,5 @@ flutter analyze   # aucune erreur attendue
 flutter test      # tous les tests doivent passer
 ```
 
-Les spécifications et le plan de l'écran Statistiques sont dans `docs/`.
+Les spécifications et les plans de l'écran Statistiques et du chatbot local
+sont dans `docs/`.
