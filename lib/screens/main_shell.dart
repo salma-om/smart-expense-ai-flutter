@@ -4,6 +4,7 @@ import '../models/expense.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_top_bar.dart';
 import 'add_expense_screen.dart';
+import 'chat_screen.dart';
 import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
 import 'settings_screen.dart';
@@ -21,7 +22,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   /// Onglet affiché : 0 = accueil (dashboard), 1 = dépenses,
-  /// 2 = statistiques, 3 = paramètres.
+  /// 2 = statistiques, 3 = paramètres, 4 = assistant (chatbot local).
   int _index = 0;
   final _settingsScrollController = ScrollController();
 
@@ -37,7 +38,8 @@ class _MainShellState extends State<MainShell> {
         0 => 0,
         1 => 1,
         2 => 3,
-        3 => 4,
+        3 => 5,
+        4 => 4,
         _ => 0,
       };
 
@@ -72,7 +74,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// Gère les 5 positions de la barre : 2 = formulaire, le reste = onglets.
+  /// Gère les 6 positions de la barre : 2 = formulaire, le reste = onglets.
   void _onTabSelected(int barIndex) {
     switch (barIndex) {
       case 2:
@@ -82,6 +84,9 @@ class _MainShellState extends State<MainShell> {
         _go(2); // Statistiques
         return;
       case 4:
+        _go(4); // Assistant
+        return;
+      case 5:
         _go(3); // Paramètres
         return;
       default:
@@ -103,6 +108,7 @@ class _MainShellState extends State<MainShell> {
       const ExpensesScreen(),
       StatisticsScreen(onOpenSettings: _openBudgetSettings),
       SettingsScreen(scrollController: _settingsScrollController),
+      const ChatScreen(),
     ];
 
     return Scaffold(
@@ -140,7 +146,7 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-/// Barre de navigation inférieure : 4 onglets + bouton central surélevé.
+/// Barre de navigation inférieure : 5 onglets + bouton « Ajouter » surélevé.
 class _BottomBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
@@ -172,7 +178,8 @@ class _BottomBar extends StatelessWidget {
                 _tab(1, Icons.receipt_long_rounded, 'Dépenses'),
                 _addTab(2),
                 _tab(3, Icons.bar_chart_rounded, 'Stats'),
-                _tab(4, Icons.tune_rounded, 'Paramètres'),
+                _tab(4, Icons.smart_toy_rounded, 'Assistant'),
+                _tab(5, Icons.tune_rounded, 'Paramètres'),
               ],
             ),
           ),
@@ -209,12 +216,18 @@ class _BottomBar extends StatelessWidget {
                 child: Icon(icon, size: 20, color: color),
               ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
+              // Une seule ligne : le libellé rétrécit s'il manque de place
+              // (6 éléments dans la barre, petits écrans, grand texte).
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
                 ),
               ),
             ],
@@ -264,12 +277,16 @@ class _BottomBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Ajouter',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF7D8BA0),
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Ajouter',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF7D8BA0),
+                    ),
                   ),
                 ),
               ],
