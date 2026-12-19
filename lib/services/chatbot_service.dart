@@ -12,16 +12,33 @@ library;
 
 import '../data/categories.dart';
 import '../data/chatbot_rules.dart';
+import '../models/category_budget.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
 import '../models/stats_models.dart';
 import '../utils/dashboard_helpers.dart';
 import '../utils/stats_format.dart';
+import 'budget_planner_service.dart';
 import 'expense_calculator.dart';
 import 'stats_calculator.dart' show kUnclassifiedCategory;
 
 /// Étiquette affichée sur chaque réponse du chatbot.
 const String kSimulationLabel = 'simulation locale';
+
+/// Étiquette de la proposition de répartition.
+const String kIllustrativeLabel = 'résultat illustratif';
+
+/// Enregistre une répartition confirmée : les limites du mois, et le
+/// budget mensuel si [monthlyBudget] n'est pas null.
+typedef ApplyPlan =
+    Future<void> Function(
+      String month,
+      List<CategoryBudget> limits,
+      double? monthlyBudget,
+    );
+
+/// Réponse courte « oui » / « non » à une proposition.
+enum ConfirmationWord { yes, no }
 
 /// Données lues par le chatbot (instantané du compte connecté).
 class ChatContext {
@@ -64,6 +81,9 @@ class ChatAnalysis {
   /// Numéro du mois cité par son nom (« janvier » -> 1), sinon null.
   final int? namedMonth;
 
+  /// Année écrite après le nom du mois (« janvier 2027 »), sinon null.
+  final int? namedYear;
+
   /// Vrai si la période vient de « mois dernier / mois précédent ».
   final bool saidPreviousMonth;
 
@@ -79,6 +99,7 @@ class ChatAnalysis {
     required this.namedMonth,
     required this.saidPreviousMonth,
     required this.amounts,
+    this.namedYear,
   });
 }
 
@@ -88,16 +109,25 @@ class ChatReply {
   final ChatIntent intent;
   final List<String> suggestions;
 
+  /// Proposition de répartition à afficher en carte, ou null.
+  final BudgetPlan? plan;
+
   const ChatReply({
     required this.text,
     required this.intent,
     this.suggestions = const <String>[],
+    this.plan,
   });
 }
 
 class ChatbotService {
-  ChatbotService({List<ChatLanguageRules> languages = kChatLanguages})
-    : _intentKeywords = _cleanIntentKeywords(languages),
+  ChatbotService({
+    List<ChatLanguageRules> languages = kChatLanguages,
+    this.planner = const BudgetPlannerService(),
+    this.applyPlan,
+  }) : _intentKeywords = _cleanIntentKeywords(languages),
+       _confirmWords = _cleanAll(languages.expand((l) => l.confirmWords)),
+       _cancelWords = _cleanAll(languages.expand((l) => l.cancelWords)),
       _currentWords = _cleanAll(languages.expand((l) => l.currentMonthWords)),
       _previousWords = _cleanAll(languages.expand((l) => l.previousMonthWords)),
       _monthNames = <String, int>{
@@ -110,7 +140,21 @@ class ChatbotService {
   /// Nombre maximal de catégories traitées dans un message.
   static const int maxCategories = 3;
 
+  /// Calcule les propositions (fonction B).
+  final BudgetPlannerService planner;
+
+  /// SEULE fonction qui écrit des réglages : appelée par [confirm], jamais
+  /// ailleurs. Null = rien ne peut être enregistré.
+  final ApplyPlan? applyPlan;
+
+  BudgetPlan? _pendingPlan;
+
+  /// Proposition qui attend « Valider » ou « Annuler », ou null.
+  BudgetPlan? get pendingPlan => _pendingPlan;
+
   final Map<ChatIntent, List<String>> _intentKeywords;
+  final List<String> _confirmWords;
+  final List<String> _cancelWords;
   final List<String> _currentWords;
   final List<String> _previousWords;
   final Map<String, int> _monthNames;
@@ -174,6 +218,7 @@ class ChatbotService {
       hasExplicitPeriod: period.explicit,
       namedMonth: period.namedMonth,
       saidPreviousMonth: period.previousWords,
+      namedYear: period.year,
       amounts: amounts,
     );
   }
@@ -182,7 +227,17 @@ class ChatbotService {
   // Réponse (étapes 4 et 5)
   // -------------------------------------------------------------------------
 
+  /// Réponse à un message. Ne modifie JAMAIS les réglages : au plus, une
+  /// nouvelle proposition est mise en attente de confirmation.
   ChatReply reply(String message, ChatContext ctx) {
+    if (confirmationOf(message) != null) {
+      return ChatReply(
+        intent: ChatIntent.planifierBudget,
+        text: _pendingPlan == null
+            ? 'Il n\'y a rien à confirmer pour le moment.'
+            : 'Utilise les boutons « Valider » ou « Annuler » de la carte.',
+      );
+    }
     final ChatAnalysis a = analyze(
       message,
       now: ctx.now,
@@ -193,13 +248,146 @@ class ChatbotService {
       ChatIntent.budgetRestant => _budget(a, ctx),
       ChatIntent.categorieDominante => _dominant(a, ctx),
       ChatIntent.comparaison => _comparison(a, ctx),
-      ChatIntent.planifierBudget => const ChatReply(
-        text: 'La planification du budget arrive bientôt.',
-        intent: ChatIntent.planifierBudget,
-      ),
+      ChatIntent.planifierBudget => _plan(a, ctx),
       ChatIntent.aide => helpReply(),
       ChatIntent.inconnu => unknownReply(),
     };
+  }
+
+  // -------------------------------------------------------------------------
+  // Planification (fonction B) : proposer, ajuster, confirmer, annuler
+  // -------------------------------------------------------------------------
+
+  /// « oui », « valider », « ok »… -> yes ; « non », « annuler »… -> no.
+  /// Seulement pour un message court (4 mots au plus) et sans ambiguïté.
+  ConfirmationWord? confirmationOf(String message) {
+    final String cleaned = cleanText(message);
+    if (cleaned.isEmpty || cleaned.split(' ').length > 4) return null;
+    final bool yes = _confirmWords.any((w) => containsKeyword(cleaned, w));
+    final bool no = _cancelWords.any((w) => containsKeyword(cleaned, w));
+    if (yes == no) return null;
+    return yes ? ConfirmationWord.yes : ConfirmationWord.no;
+  }
+
+  ChatReply _plan(ChatAnalysis a, ChatContext ctx) {
+    if (a.amounts.isEmpty) {
+      return const ChatReply(
+        intent: ChatIntent.planifierBudget,
+        text:
+            'Quel budget veux-tu répartir ? Écris par exemple « j\'ai un '
+            'budget de 2000 MAD ».',
+      );
+    }
+    if (a.amounts.length > 1) {
+      return const ChatReply(
+        intent: ChatIntent.planifierBudget,
+        text: 'Donne un seul montant, s\'il te plaît (par exemple 2000 MAD).',
+      );
+    }
+    final String month = _planMonth(a, ctx.now).key;
+    final PlanResult result = planner.propose(a.amounts.single, month: month);
+    if (!result.isOk) {
+      return ChatReply(intent: ChatIntent.planifierBudget, text: result.error!);
+    }
+    // Une nouvelle proposition remplace l'ancienne (rien n'est enregistré).
+    _pendingPlan = result.plan;
+    return ChatReply(
+      intent: ChatIntent.planifierBudget,
+      plan: result.plan,
+      text:
+          'Voici une proposition de répartition de '
+          '${_mad(result.plan!.totalMad)} pour ${_monthText(StatsPeriod.fromKey(month))}. '
+          'Ajuste les parts si besoin, puis valide. Rien n\'est enregistré '
+          'sans ton accord.',
+    );
+  }
+
+  /// Mois de la répartition : le mois cité (sa PROCHAINE occurrence),
+  /// sinon le mois en cours.
+  StatsPeriod _planMonth(ChatAnalysis a, DateTime now) {
+    final int? named = a.namedMonth;
+    if (named == null) return StatsPeriod.of(now);
+    if (a.namedYear != null) return a.period; // année écrite
+    return StatsPeriod(named >= now.month ? now.year : now.year + 1, named);
+  }
+
+  /// Ajuste la proposition en attente (boutons −5 % / +5 %).
+  BudgetPlan? adjustPending(int index, int delta) {
+    final BudgetPlan? plan = _pendingPlan;
+    if (plan == null) return null;
+    return _pendingPlan = planner.adjust(plan, index, delta);
+  }
+
+  /// Annule la proposition : rien n'est enregistré.
+  ChatReply cancel() {
+    final bool had = _pendingPlan != null;
+    _pendingPlan = null;
+    return ChatReply(
+      intent: ChatIntent.planifierBudget,
+      text: had
+          ? 'Répartition annulée, aucun réglage modifié.'
+          : 'Il n\'y a rien à annuler pour le moment.',
+    );
+  }
+
+  /// Applique la proposition en attente. C'est le SEUL endroit qui appelle
+  /// [applyPlan]. Le budget mensuel est fixé s'il n'existe pas encore, ou
+  /// remplacé seulement si [replaceMonthlyBudget] est vrai (case cochée).
+  Future<ChatReply> confirm(
+    ChatContext ctx, {
+    bool replaceMonthlyBudget = false,
+  }) async {
+    final BudgetPlan? plan = _pendingPlan;
+    if (plan == null) {
+      return const ChatReply(
+        intent: ChatIntent.planifierBudget,
+        text: 'Il n\'y a rien à confirmer pour le moment.',
+      );
+    }
+    if (!plan.isValid) {
+      return ChatReply(
+        intent: ChatIntent.planifierBudget,
+        text:
+            'La répartition doit totaliser 100 % (actuellement '
+            '${plan.totalPercent} %). Ajuste les parts avant de valider.',
+      );
+    }
+    final ApplyPlan? apply = applyPlan;
+    if (apply == null) {
+      return const ChatReply(
+        intent: ChatIntent.planifierBudget,
+        text: 'Enregistrement indisponible : aucun réglage modifié.',
+      );
+    }
+
+    final List<CategoryBudget> limits = planner.toCategoryBudgets(plan);
+    final double? current = ctx.budgets[plan.month];
+    final bool setMonthly =
+        current == null ||
+        (replaceMonthlyBudget && (current * 100).round() != (plan.totalMad * 100).round());
+    try {
+      await apply(plan.month, limits, setMonthly ? plan.totalMad : null);
+    } catch (_) {
+      return const ChatReply(
+        intent: ChatIntent.planifierBudget,
+        text:
+            'Enregistrement impossible pour le moment. La proposition reste '
+            'en attente : réessaie.',
+      );
+    }
+    _pendingPlan = null;
+
+    final String month = _monthText(StatsPeriod.fromKey(plan.month));
+    final StringBuffer text = StringBuffer(
+      'Répartition appliquée pour $month : ${limits.length} '
+      '${limits.length == 1 ? 'limite enregistrée' : 'limites enregistrées'}.',
+    );
+    if (setMonthly) {
+      text.write(' Budget du mois fixé à ${_mad(plan.totalMad)}.');
+    }
+    text.write(' Les alertes par catégorie apparaissent sur l\'accueil et '
+        'dans Statistiques.');
+    return ChatReply(intent: ChatIntent.planifierBudget, text: text.toString());
   }
 
   /// Message d'aide + 3 exemples cliquables.

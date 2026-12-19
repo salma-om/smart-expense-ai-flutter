@@ -9,6 +9,7 @@ import 'package:smartexpense_dashboard/screens/chat_screen.dart';
 import 'package:smartexpense_dashboard/screens/main_shell.dart';
 import 'package:smartexpense_dashboard/screens/statistics_screen.dart';
 import 'package:smartexpense_dashboard/theme/app_theme.dart';
+import 'package:smartexpense_dashboard/utils/dashboard_helpers.dart';
 
 /// Onglet Assistant (chatbot local). Données de démonstration uniquement.
 void main() {
@@ -80,6 +81,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('tab-Assistant')));
     await tester.pumpAndSettle();
     await ask(tester, 'Aide');
+    await ask(tester, 'J\'ai un budget de 12345,67 MAD');
+    await tester.drag(find.byKey(const Key('chat-list')), const Offset(0, 300));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull); // aucun débordement
   });
 
@@ -151,5 +155,99 @@ void main() {
     expect(find.textContaining('tu as dépensé $statsTotal'), findsOneWidget);
     await ask(tester, 'Combien en transports ?');
     expect(find.textContaining('200,00 MAD en Transport'), findsOneWidget);
+  });
+
+  group('carte de planification', () {
+    FilledButton confirmButton(WidgetTester tester) =>
+        tester.widget<FilledButton>(find.byKey(const Key('plan-confirm')));
+    String monthKey() => ExpenseProvider.monthKeyOf(DateTime.now());
+
+    testWidgets('Valider désactivé à 95 %, puis enregistre les limites', (
+      WidgetTester tester,
+    ) async {
+      useTallSurface(tester);
+      final ExpenseProvider provider = ExpenseProvider();
+      await tester.pumpWidget(wrap(provider, const ChatScreen()));
+
+      await ask(tester, 'J\'ai un budget de 2000 MAD');
+      expect(find.byKey(const Key('plan-card')), findsOneWidget);
+      expect(find.textContaining('résultat illustratif'), findsOneWidget);
+      expect(find.text('Total : 100 %'), findsOneWidget);
+      expect(find.textContaining(
+        'sera fixé à ${DashboardHelpers.formatMad(2000)}',
+      ), findsOneWidget);
+
+      // −5 % sur Alimentation : 95 %, Valider désactivé.
+      await tester.tap(find.byKey(const Key('plan-minus-0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Total : 95 % (il manque 5 %)'), findsOneWidget);
+      expect(confirmButton(tester).onPressed, isNull);
+
+      // +5 % sur Transport : retour à 100 %.
+      await tester.tap(find.byKey(const Key('plan-plus-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Total : 100 %'), findsOneWidget);
+      expect(provider.categoryBudgetsFor(monthKey()), isEmpty); // rien encore
+
+      await tester.tap(find.byKey(const Key('plan-confirm')));
+      await tester.pumpAndSettle();
+      expect(provider.categoryBudgetsFor(monthKey()), <String, double>{
+        'Alimentation': 600,
+        'Transport': 400,
+        'Études': 300,
+        'Logement & charges': 300,
+        'Loisirs & sorties': 200,
+      });
+      expect(provider.budgetFor(monthKey()), 2000);
+      expect(find.text('Appliquée'), findsOneWidget);
+      expect(find.byKey(const Key('plan-confirm')), findsNothing);
+      expect(find.textContaining('Répartition appliquée'), findsOneWidget);
+    });
+
+    testWidgets('Annuler : aucun réglage modifié', (WidgetTester tester) async {
+      useTallSurface(tester);
+      final ExpenseProvider provider = ExpenseProvider();
+      await provider.setBudget(monthKey(), 1500);
+      await tester.pumpWidget(wrap(provider, const ChatScreen()));
+
+      await ask(tester, 'J\'ai un budget de 2000 MAD');
+      // Budget existant différent : case proposée, décochée.
+      final CheckboxListTile box = tester.widget<CheckboxListTile>(
+        find.byKey(const Key('plan-replace-monthly')),
+      );
+      expect(box.value, isFalse);
+
+      await tester.tap(find.byKey(const Key('plan-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.text('Annulée'), findsOneWidget);
+      expect(provider.categoryBudgetsFor(monthKey()), isEmpty);
+      expect(provider.budgetFor(monthKey()), 1500);
+    });
+
+    testWidgets('« oui » au clavier = Valider ; budget existant conservé', (
+      WidgetTester tester,
+    ) async {
+      useTallSurface(tester);
+      final ExpenseProvider provider = ExpenseProvider();
+      await provider.setBudget(monthKey(), 1500);
+      await tester.pumpWidget(wrap(provider, const ChatScreen()));
+
+      await ask(tester, 'J\'ai un budget de 2000 MAD');
+      await ask(tester, 'oui');
+      expect(provider.categoryBudgetsFor(monthKey()).length, 5);
+      expect(provider.budgetFor(monthKey()), 1500); // case non cochée
+    });
+
+    testWidgets('nouvelle proposition : l\'ancienne carte est remplacée', (
+      WidgetTester tester,
+    ) async {
+      useTallSurface(tester);
+      await tester.pumpWidget(wrap(ExpenseProvider(), const ChatScreen()));
+      await ask(tester, 'J\'ai un budget de 2000 MAD');
+      await ask(tester, 'J\'ai un budget de 3000 MAD');
+      expect(find.byKey(const Key('plan-card')), findsNWidgets(2));
+      expect(find.text('Remplacée'), findsOneWidget);
+      expect(find.byKey(const Key('plan-confirm')), findsOneWidget);
+    });
   });
 }

@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/chatbot_rules.dart';
+import '../models/category_budget.dart';
 import '../models/chat_message.dart';
 import '../providers/expense_provider.dart';
+import '../services/budget_planner_service.dart';
 import '../services/chatbot_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/chat/chat_bubble.dart';
+import '../widgets/chat/plan_card.dart';
 import '../widgets/chat/suggestion_chips.dart';
 
 /// Onglet « Assistant » : chatbot LOCAL (règles, aucun modèle d'IA).
@@ -26,7 +29,9 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Longueur maximale d'un message.
   static const int maxLength = 300;
 
-  final ChatbotService _bot = ChatbotService();
+  /// Le chatbot ne peut écrire QUE par [_applyPlan], appelé par sa
+  /// méthode confirm() (après « Valider » ou « oui »).
+  late final ChatbotService _bot = ChatbotService(applyPlan: _applyPlan);
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   late final List<ChatMessage> _messages = <ChatMessage>[
@@ -39,6 +44,18 @@ class _ChatScreenState extends State<ChatScreen> {
       suggestions: kChatExamples,
     ),
   ];
+
+  /// Index du message dont la carte de plan est active (en attente).
+  int? _pendingIndex;
+
+  /// État des cartes inactives : index du message -> « Appliquée »…
+  final Map<int, String> _planStatus = <int, String>{};
+
+  /// Case « Mettre aussi le budget du mois à … » de la carte active.
+  bool _replaceMonthly = false;
+
+  /// Vrai pendant l'enregistrement d'une répartition.
+  bool _saving = false;
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
@@ -61,29 +78,129 @@ class _ChatScreenState extends State<ChatScreen> {
     return ChatContext(
       expenses: provider.allExpenses,
       budgets: provider.budgets,
+      categoryLimits: provider.categoryBudgets,
       suggestCategory: provider.settings.suggestCategory,
       now: _now(),
     );
   }
 
+  /// Enregistre une répartition CONFIRMÉE : limites du mois, puis budget
+  /// mensuel si demandé. Appelée uniquement par ChatbotService.confirm().
+  Future<void> _applyPlan(
+    String month,
+    List<CategoryBudget> limits,
+    double? monthlyBudget,
+  ) async {
+    final ExpenseProvider provider = context.read<ExpenseProvider>();
+    await provider.saveCategoryBudgets(month, limits);
+    if (monthlyBudget != null) await provider.setBudget(month, monthlyBudget);
+  }
+
   void _send(String raw) {
+    if (_saving) return;
     final String text = raw.trim();
     if (text.isEmpty) return;
+
+    // « oui » / « non » pendant qu'une proposition attend = boutons.
+    final ConfirmationWord? word = _bot.confirmationOf(text);
+    if (word != null && _bot.pendingPlan != null) {
+      setState(() {
+        _messages.add(ChatMessage(text: text, isUser: true, time: _now()));
+        _input.clear();
+      });
+      word == ConfirmationWord.yes ? _confirm() : _cancel();
+      return;
+    }
+
+    final BudgetPlan? previous = _bot.pendingPlan;
     final ChatReply reply = _bot.reply(text, _context());
     setState(() {
-      _messages
-        ..add(ChatMessage(text: text, isUser: true, time: _now()))
-        ..add(
-          ChatMessage(
-            text: reply.text,
-            isUser: false,
-            time: _now(),
-            suggestions: reply.suggestions,
-          ),
-        );
+      _messages.add(ChatMessage(text: text, isUser: true, time: _now()));
+      if (reply.plan != null) {
+        // La nouvelle proposition remplace l'ancienne (lecture seule).
+        _closePlan(previous, 'Remplacée');
+        _replaceMonthly = false;
+        _pendingIndex = _messages.length;
+      }
+      _addBot(reply);
       _input.clear();
     });
     _scrollToEnd();
+  }
+
+  void _addBot(ChatReply reply) {
+    _messages.add(
+      ChatMessage(
+        text: reply.text,
+        isUser: false,
+        time: _now(),
+        suggestions: reply.suggestions,
+        plan: reply.plan,
+      ),
+    );
+  }
+
+  /// Fige la carte active avec sa dernière version et son état.
+  void _closePlan(BudgetPlan? last, String status) {
+    final int? index = _pendingIndex;
+    if (index == null) return;
+    final ChatMessage m = _messages[index];
+    _messages[index] = ChatMessage(
+      text: m.text,
+      isUser: m.isUser,
+      time: m.time,
+      plan: last ?? m.plan,
+    );
+    _planStatus[index] = status;
+    _pendingIndex = null;
+  }
+
+  Future<void> _confirm() async {
+    final BudgetPlan? plan = _bot.pendingPlan;
+    if (plan == null || _saving) return;
+    setState(() => _saving = true);
+    final ChatReply reply = await _bot.confirm(
+      _context(),
+      replaceMonthlyBudget: _replaceMonthly,
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (_bot.pendingPlan == null) _closePlan(plan, 'Appliquée');
+      _addBot(reply);
+    });
+    _scrollToEnd();
+  }
+
+  void _cancel() {
+    final BudgetPlan? plan = _bot.pendingPlan;
+    final ChatReply reply = _bot.cancel();
+    setState(() {
+      _closePlan(plan, 'Annulée');
+      _addBot(reply);
+    });
+    _scrollToEnd();
+  }
+
+  Widget _planCard(int index, ChatMessage m, ExpenseProvider provider) {
+    final bool active = index == _pendingIndex && _bot.pendingPlan != null;
+    final BudgetPlan plan = active ? _bot.pendingPlan! : m.plan!;
+    return PlanCard(
+      plan: plan,
+      active: active,
+      status: _planStatus[index],
+      currentMonthlyBudget: provider.hasBudget(plan.month)
+          ? provider.budgetFor(plan.month)
+          : null,
+      existingLimits: provider.categoryBudgetsFor(plan.month).length,
+      replaceMonthly: _replaceMonthly,
+      onReplaceMonthlyChanged: (bool v) => setState(() => _replaceMonthly = v),
+      onAdjust: (int i, int delta) =>
+          setState(() => _bot.adjustPending(i, delta)),
+      onConfirm: _confirm,
+      onCancel: _cancel,
+      busy: _saving,
+    );
   }
 
   void _scrollToEnd() {
@@ -99,7 +216,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool canSend = _input.text.trim().isNotEmpty;
+    // watch : la carte suit les budgets et limites enregistrés.
+    final ExpenseProvider provider = context.watch<ExpenseProvider>();
+    final bool canSend = _input.text.trim().isNotEmpty && !_saving;
 
     return Scaffold(
       body: SafeArea(
@@ -138,6 +257,10 @@ class _ChatScreenState extends State<ChatScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
                           ChatBubble(message: m),
+                          if (m.plan != null) ...<Widget>[
+                            const SizedBox(height: 8),
+                            _planCard(i, m, provider),
+                          ],
                           // Exemples cliquables : seulement sous le dernier
                           // message, pour ne pas encombrer l'historique.
                           if (m.suggestions.isNotEmpty &&

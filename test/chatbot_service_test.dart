@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:smartexpense_dashboard/data/chatbot_rules.dart';
 import 'package:smartexpense_dashboard/data/expense_settings.dart';
+import 'package:smartexpense_dashboard/models/category_budget.dart';
 import 'package:smartexpense_dashboard/models/expense.dart';
 import 'package:smartexpense_dashboard/models/stats_models.dart';
+import 'package:smartexpense_dashboard/services/budget_planner_service.dart';
 import 'package:smartexpense_dashboard/services/chatbot_service.dart';
 import 'package:smartexpense_dashboard/services/stats_calculator.dart';
 import 'package:smartexpense_dashboard/utils/dashboard_helpers.dart';
@@ -255,6 +257,147 @@ void main() {
 
     test('aide : 3 exemples cliquables', () {
       expect(bot.reply('Aide', ctx()).suggestions, kChatExamples);
+    });
+  });
+
+  group('planification (fonction B)', () {
+    /// Fausse fonction d'enregistrement : compte les appels.
+    late List<(String, List<CategoryBudget>, double?)> writes;
+    late ChatbotService planBot;
+
+    setUp(() {
+      writes = <(String, List<CategoryBudget>, double?)>[];
+      planBot = ChatbotService(
+        applyPlan: (String month, List<CategoryBudget> limits, double? m) async =>
+            writes.add((month, limits, m)),
+      );
+    });
+
+    test('proposition : carte 100 %, somme = budget, rien d\'écrit', () {
+      final ChatReply r = planBot.reply('J\'ai un budget de 2000 MAD', ctx());
+      expect(r.intent, ChatIntent.planifierBudget);
+      final BudgetPlan plan = r.plan!;
+      expect(plan.totalPercent, 100);
+      expect(plan.allocatedMad, 2000);
+      expect(plan.month, '2026-12');
+      expect(planBot.pendingPlan, same(plan));
+      expect(writes, isEmpty);
+    });
+
+    group('[obligatoire] budget nul ou négatif refusé', () {
+      for (final String m in <String>[
+        'J\'ai un budget de 0 MAD',
+        'J\'ai un budget de -500 MAD',
+      ]) {
+        test(m, () {
+          final ChatReply r = planBot.reply(m, ctx());
+          expect(r.plan, isNull);
+          expect(r.text, contains('montant positif'));
+          expect(planBot.pendingPlan, isNull);
+        });
+      }
+      test('montant absent, plusieurs montants, trop grand', () {
+        expect(planBot.reply('Planifier mon budget', ctx()).text,
+            contains('Quel budget'));
+        expect(planBot.reply('J\'ai un budget de 2000 ou 3000', ctx()).text,
+            contains('un seul montant'));
+        expect(planBot.reply('J\'ai un budget de 200000 MAD', ctx()).text,
+            contains('100 000 MAD maximum'));
+        expect(planBot.pendingPlan, isNull);
+      });
+    });
+
+    test('[obligatoire] appliquée seulement après confirmation', () async {
+      planBot.reply('J\'ai un budget de 2000 MAD', ctx());
+      // D'autres questions pendant l'attente : toujours rien d'écrit.
+      planBot.reply('Combien en transport ?', ctx());
+      planBot.adjustPending(1, 5);
+      planBot.adjustPending(5, -5);
+      expect(writes, isEmpty);
+      expect(planBot.pendingPlan, isNotNull);
+
+      final ChatReply done = await planBot.confirm(ctx());
+      expect(writes.length, 1);
+      final (String month, List<CategoryBudget> limits, double? monthly) =
+          writes.single;
+      expect(month, '2026-12');
+      expect(limits.map((CategoryBudget b) => b.category), <String>[
+        'Alimentation', 'Transport', 'Études', 'Logement & charges',
+        'Loisirs & sorties',
+      ]);
+      expect(limits[1].limitMad, 400); // transport ajusté à 20 %
+      expect(monthly, 2000); // pas de budget mensuel : il est fixé
+      expect(done.text, contains('Répartition appliquée pour décembre 2026'));
+      expect(planBot.pendingPlan, isNull);
+
+      // Une deuxième confirmation n'écrit rien de plus.
+      await planBot.confirm(ctx());
+      expect(writes.length, 1);
+    });
+
+    test('[obligatoire] annuler : rien n\'est appliqué', () async {
+      planBot.reply('J\'ai un budget de 2000 MAD', ctx());
+      expect(planBot.cancel().text, contains('aucun réglage modifié'));
+      await planBot.confirm(ctx());
+      expect(writes, isEmpty);
+    });
+
+    test('plan à 95 % : confirmation refusée, rien d\'écrit', () async {
+      planBot.reply('J\'ai un budget de 2000 MAD', ctx());
+      planBot.adjustPending(0, -5);
+      final ChatReply r = await planBot.confirm(ctx());
+      expect(r.text, contains('100 %'));
+      expect(writes, isEmpty);
+      expect(planBot.pendingPlan, isNotNull);
+    });
+
+    test('budget mensuel existant : remplacé seulement si la case est cochée',
+        () async {
+      final ChatContext withBudget = ctx(budgets: <String, double>{'2026-12': 1500});
+      planBot.reply('J\'ai un budget de 2000 MAD', withBudget);
+      await planBot.confirm(withBudget);
+      expect(writes.single.$3, isNull);
+
+      planBot.reply('J\'ai un budget de 2000 MAD', withBudget);
+      await planBot.confirm(withBudget, replaceMonthlyBudget: true);
+      expect(writes.last.$3, 2000);
+    });
+
+    test('échec d\'enregistrement : la proposition reste en attente', () async {
+      final ChatbotService failing = ChatbotService(
+        applyPlan: (_, _, _) async => throw StateError('disque plein'),
+      );
+      failing.reply('J\'ai un budget de 2000 MAD', ctx());
+      final ChatReply r = await failing.confirm(ctx());
+      expect(r.text, contains('Enregistrement impossible'));
+      expect(failing.pendingPlan, isNotNull);
+    });
+
+    test('mots de confirmation', () {
+      expect(planBot.confirmationOf('oui'), ConfirmationWord.yes);
+      expect(planBot.confirmationOf('Ok, valider !'), ConfirmationWord.yes);
+      expect(planBot.confirmationOf('non merci'), ConfirmationWord.no);
+      expect(planBot.confirmationOf('Annuler'), ConfirmationWord.no);
+      expect(planBot.confirmationOf('oui non'), isNull);
+      expect(
+        planBot.confirmationOf('oui mais combien en transport ce mois ?'),
+        isNull,
+      );
+      // « oui » sans proposition : rien à confirmer.
+      expect(planBot.reply('oui', ctx()).text, contains('rien à confirmer'));
+    });
+
+    test('mois de la répartition : mois cité = prochaine occurrence', () {
+      String monthOf(String m) => planBot.reply(m, ctx()).plan!.month;
+      expect(monthOf('Budget de 2000 MAD pour janvier'), '2027-01');
+      expect(monthOf('Budget de 2000 MAD pour décembre'), '2026-12');
+      expect(monthOf('Budget de 2000 MAD pour mars 2027'), '2027-03');
+    });
+
+    test('nouvelle proposition : remplace l\'ancienne', () {
+      planBot.reply('J\'ai un budget de 2000 MAD', ctx());
+      planBot.reply('J\'ai un budget de 3000 MAD', ctx());
+      expect(planBot.pendingPlan!.totalMad, 3000);
     });
   });
 }
