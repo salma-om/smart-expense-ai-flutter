@@ -27,41 +27,46 @@ class _FilterBarState extends State<FilterBar> {
       '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   /// Bordure commune à tous les champs (fine, gris bleuté).
-  OutlineInputBorder _border([Color color = const Color(0xFFDCE3F0)]) {
+  OutlineInputBorder _border(BuildContext context, [Color? color]) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: color),
+      borderSide: BorderSide(color: color ?? context.colors.line),
     );
   }
 
   /// Style commun aux champs (blanc, coins arrondis).
-  InputDecoration _decoration({String? hint, Widget? prefix, Widget? suffix}) {
+  InputDecoration _decoration(
+    BuildContext context, {
+    String? hint,
+    Widget? prefix,
+    Widget? suffix,
+  }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF8492A9)),
+      hintStyle: TextStyle(fontSize: 12, color: context.colors.muted),
       prefixIcon: prefix,
       suffixIcon: suffix,
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: context.colors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: _border(),
-      enabledBorder: _border(),
-      focusedBorder: _border(const Color(0xFF7E9CFF)),
+      border: _border(context),
+      enabledBorder: _border(context),
+      focusedBorder: _border(context, const Color(0xFF7E9CFF)),
     );
   }
 
   /// Libellé au-dessus d'un champ.
-  Widget _labeled(String label, Widget child) {
+  Widget _labeled(BuildContext context, String label, Widget child) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: AppColors.ink,
+            color: context.colors.ink,
           ),
         ),
         const SizedBox(height: 6),
@@ -72,18 +77,19 @@ class _FilterBarState extends State<FilterBar> {
 
   /// Liste déroulante générique.
   Widget _dropdown<T>(
+    BuildContext context,
     T value,
     List<DropdownMenuItem<T>> items,
     ValueChanged<T?> onChanged,
   ) {
     return InputDecorator(
-      decoration: _decoration(),
+      decoration: _decoration(context),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
           isExpanded: true,
           isDense: true,
-          style: const TextStyle(fontSize: 12, color: AppColors.ink),
+          style: TextStyle(fontSize: 12, color: context.colors.ink),
           items: items,
           onChanged: onChanged,
         ),
@@ -93,11 +99,13 @@ class _FilterBarState extends State<FilterBar> {
 
   /// Champ date (Du / Au).
   Widget _dateField(
+    BuildContext context,
     String label,
     DateTime? value,
     ValueChanged<DateTime?> onPicked,
   ) {
     return _labeled(
+      context,
       label,
       InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -111,7 +119,7 @@ class _FilterBarState extends State<FilterBar> {
           if (picked != null) onPicked(picked);
         },
         child: InputDecorator(
-          decoration: _decoration(),
+          decoration: _decoration(context),
           child: Row(
             children: <Widget>[
               Expanded(
@@ -120,15 +128,15 @@ class _FilterBarState extends State<FilterBar> {
                   style: TextStyle(
                     fontSize: 12,
                     color: value == null
-                        ? const Color(0xFF8492A9)
-                        : AppColors.ink,
+                        ? context.colors.muted
+                        : context.colors.ink,
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.calendar_month_rounded,
                 size: 18,
-                color: Color(0xFF8492A9),
+                color: context.colors.muted,
               ),
             ],
           ),
@@ -151,19 +159,20 @@ class _FilterBarState extends State<FilterBar> {
             setState(() {});
           },
           decoration: _decoration(
+            context,
             hint: 'Rechercher une description',
-            prefix: const Icon(
+            prefix: Icon(
               Icons.search_rounded,
               size: 18,
-              color: Color(0xFF8492A9),
+              color: context.colors.muted,
             ),
             suffix: _controller.text.isEmpty
                 ? null
                 : IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
                       size: 18,
-                      color: Color(0xFF8492A9),
+                      color: context.colors.muted,
                     ),
                     onPressed: () {
                       _controller.clear();
@@ -181,22 +190,30 @@ class _FilterBarState extends State<FilterBar> {
           children: <Widget>[
             Expanded(
               child: _labeled(
+                context,
                 'Catégorie',
-                _dropdown<String?>(p.category, <DropdownMenuItem<String?>>[
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Toutes les catégories'),
-                  ),
-                  for (final String c in kCategories)
-                    DropdownMenuItem<String?>(value: c, child: Text(c)),
-                ], p.setCategory),
+                _dropdown<String?>(
+                  context,
+                  p.category,
+                  <DropdownMenuItem<String?>>[
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Toutes les catégories'),
+                    ),
+                    for (final String c in kCategories)
+                      DropdownMenuItem<String?>(value: c, child: Text(c)),
+                  ],
+                  p.setCategory,
+                ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _labeled(
+                context,
                 'Tri par date',
                 _dropdown<bool>(
+                  context,
                   p.newestFirst,
                   const <DropdownMenuItem<bool>>[
                     DropdownMenuItem<bool>(
@@ -222,9 +239,9 @@ class _FilterBarState extends State<FilterBar> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(child: _dateField('Du', p.from, p.setFrom)),
+            Expanded(child: _dateField(context, 'Du', p.from, p.setFrom)),
             const SizedBox(width: 10),
-            Expanded(child: _dateField('Au', p.to, p.setTo)),
+            Expanded(child: _dateField(context, 'Au', p.to, p.setTo)),
           ],
         ),
 
@@ -241,7 +258,7 @@ class _FilterBarState extends State<FilterBar> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 minimumSize: const Size(0, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: AppColors.blue,
+                foregroundColor: context.colors.blue,
                 textStyle: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,

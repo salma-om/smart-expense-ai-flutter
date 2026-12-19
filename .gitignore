@@ -33,6 +33,10 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Environnements Python locaux (VS Code, backend)
+.venv/
+venv/
+
 # Symbolication related
 app.*.symbols
 

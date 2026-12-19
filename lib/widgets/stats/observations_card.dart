@@ -5,11 +5,10 @@ import '../../theme/app_theme.dart';
 import '../../utils/stats_format.dart';
 import '../dashboard/panel.dart';
 
-/// Observations générées par règles locales. L'étiquette
-/// « simulation locale » est toujours visible (cahier des charges).
+
 class ObservationsCard extends StatelessWidget {
   final List<Observation> observations;
-  final String referenceLabel; // mois de référence, « Novembre 2026 »
+  final String referenceLabel; 
 
   const ObservationsCard({
     super.key,

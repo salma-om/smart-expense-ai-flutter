@@ -9,9 +9,9 @@ import 'section_header.dart';
 
 class RecentExpensesCard extends StatelessWidget {
   final List<Expense> expenses;
-  final String monthLabel; // « Décembre 2026 »
-  final VoidCallback? onSeeAll; // vers la page Dépenses
-  final ValueChanged<Expense>? onExpenseTap; // vers la modification
+  final String monthLabel; 
+  final VoidCallback? onSeeAll;
+  final ValueChanged<Expense>? onExpenseTap; 
 
   const RecentExpensesCard({
     super.key,

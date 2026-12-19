@@ -7,12 +7,11 @@ import '../dashboard/category_item.dart';
 import '../dashboard/panel.dart';
 import 'stats_empty_state.dart';
 
-/// Toutes les catégories de la période (déjà triées), puis le total.
-/// La somme des lignes est égale au total affiché.
+
 class CategoryTotalsCard extends StatelessWidget {
   final List<CategoryTotal> categories;
   final double total;
-  final ValueChanged<String>? onCategoryTap; // ouvre le détail (B7)
+  final ValueChanged<String>? onCategoryTap; 
 
   const CategoryTotalsCard({
     super.key,

@@ -6,9 +6,8 @@ import '../../utils/dashboard_helpers.dart';
 import 'panel.dart';
 import 'section_header.dart';
 
-/// Ligne d'une catégorie : icône, nom, montant, pourcentage et rail.
 class CategoryRow extends StatelessWidget {
-  final CategoryTotal data; // valeurs déjà calculées par le provider
+  final CategoryTotal data; 
 
   const CategoryRow({super.key, required this.data});
 

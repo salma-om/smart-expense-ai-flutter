@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import 'data/database_helper.dart';
 import 'providers/auth_provider.dart';
+import 'providers/chat_provider.dart';
 import 'providers/expense_provider.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
+import 'services/chat_api_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -18,6 +20,10 @@ void main() {
         ChangeNotifierProvider<ExpenseProvider>.value(value: expenses),
         ChangeNotifierProvider<AuthProvider>.value(
           value: AuthProvider(database, expenses),
+        ),
+        // Assistant RAG : parle au backend FastAPI.
+        ChangeNotifierProvider<ChatProvider>(
+          create: (_) => ChatProvider(apiService: ChatApiService()),
         ),
       ],
       child: const SmartExpenseApp(),
