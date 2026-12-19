@@ -43,10 +43,10 @@ Les mots-clés sont écrits **déjà nettoyés** (sans accents). Le pluriel simp
 
 | Intention | Mots-clés (français, v1) | Exemples de questions |
 |-----------|--------------------------|-----------------------|
-| `total_categorie` | combien, total, depense, depenser, somme, montant, coute, paye | « Combien j'ai dépensé en transport ce mois ? » · « Total alimentation en novembre » · « Mes dépenses du mois dernier » |
-| `budget_restant` | reste, restant, rester, disponible, encore, solde, depasse, depassement, il me reste | « Combien il me reste sur mon budget ? » · « Est-ce que j'ai dépassé mon budget ? » · « Il me reste combien en loisirs ? » |
+| `total_categorie` | combien, total, depense, depenser, somme, montant, coute, paye, payer, achat | « Combien j'ai dépensé en transport ce mois ? » · « Total alimentation en novembre » · « Mes dépenses du mois dernier » |
+| `budget_restant` | reste, restant, rester, il me reste, disponible, encore, solde, depasse, depassement, budget, limite | « Combien il me reste sur mon budget ? » · « Est-ce que j'ai dépassé mon budget ? » · « Il me reste combien en loisirs ? » |
 | `categorie_dominante` | le plus, plus gros, plus grosse, plus cher, dominante, principale, top, ou va mon argent | « Où je dépense le plus ? » · « Quelle est ma catégorie principale ? » |
-| `comparaison` | comparer, comparaison, compare, par rapport, evolution, augmente, baisse, difference, mois precedent, mois dernier | « Compare ce mois avec le mois dernier » · « Mes dépenses ont augmenté ? » · « Évolution du transport par rapport au mois précédent » |
+| `comparaison` | comparer, comparaison, compare, par rapport, evolution, augmente, augmentation, baisse, diminue, difference, hausse (les mots de période comme « mois dernier » ne comptent pas ici : sinon « mes dépenses du mois dernier » serait pris pour une comparaison) | « Compare ce mois avec le mois dernier » · « Mes dépenses ont augmenté ? » · « Évolution du transport par rapport au mois précédent » |
 | `planifier_budget` | planifier, plan, repartir, repartition, organiser, j ai un budget, budget de, propose, conseil | « J'ai un budget de 2000 MAD » · « Aide-moi à répartir 1500 dh » · « Planifier mon budget de 3000 dirhams » |
 | `aide` | aide, aider, help, que peux tu faire, exemple, bonjour, salut, salam | « Aide » · « Que peux-tu faire ? » · « Bonjour » |
 | `inconnu` | (aucun mot-clé trouvé) | « Quel temps fait-il ? » · « ??? » |
