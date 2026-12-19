@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
 import '../widgets/budget_panel.dart';
+import '../widgets/category_limits_panel.dart';
 import '../widgets/expense_icon.dart';
 import '../widgets/rule_dictionary.dart';
 import '../widgets/settings_ui.dart';
@@ -57,6 +58,8 @@ class SettingsScreen extends StatelessWidget {
                       ? provider.budgetFor(month)
                       : null,
                 ),
+                // Limites par catégorie (Assistant) : rien si aucune limite.
+                CategoryLimitsPanel(month: month),
                 const SizedBox(height: 26),
                 RuleDictionary(settings: settings),
                 const SizedBox(height: 18),

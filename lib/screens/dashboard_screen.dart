@@ -4,9 +4,12 @@ import 'package:provider/provider.dart';
 import '../models/budget_status.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
+import '../models/stats_models.dart';
 import '../providers/expense_provider.dart';
+import '../services/expense_calculator.dart';
 import '../theme/app_theme.dart';
 import '../utils/dashboard_helpers.dart';
+import '../widgets/category_limit_badge.dart';
 import '../widgets/dashboard/budget_alert.dart';
 import '../widgets/dashboard/budget_card.dart';
 import '../widgets/dashboard/category_item.dart';
@@ -45,6 +48,12 @@ class DashboardScreen extends StatelessWidget {
     final int daysLeft = provider.daysLeftInMonth(month);
     final List<CategoryTotal> categories = provider.byCategory(month);
     final List<Expense> recent = provider.recentIn(month);
+    // Limites par catégorie créées avec l'Assistant (vide sinon).
+    final List<CategoryLimitStatus> limits = categoryLimitStatuses(
+      provider.allExpenses,
+      StatsPeriod.fromKey(month),
+      provider.categoryBudgetsFor(month),
+    );
     final ({String title, String message}) advice = _advice(
       status,
       remaining,
@@ -147,6 +156,13 @@ class DashboardScreen extends StatelessWidget {
                     BudgetAlertBanner(overspend: overspend, budget: budget),
                   ],
 
+                  // Alerte par catégorie : seulement si une limite est dépassée.
+                  if (limits.any((CategoryLimitStatus s) => s.isOver))
+                    ...<Widget>[
+                      const SizedBox(height: 12),
+                      CategoryLimitsAlert(statuses: limits),
+                    ],
+
                   // Conseil (sert aussi d'état vide).
                   const SizedBox(height: 12),
                   _AdviceCard(
@@ -164,6 +180,9 @@ class DashboardScreen extends StatelessWidget {
                     total: spent,
                     monthLabel: monthLabel,
                     onSeeAll: onSeeAllCategories,
+                    limits: <String, CategoryLimitStatus>{
+                      for (final CategoryLimitStatus s in limits) s.category: s,
+                    },
                   ),
 
                   // Dernières dépenses du mois (tap = modification).
