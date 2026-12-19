@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/database_helper.dart';
 import '../data/expense_settings.dart';
 import '../models/budget_status.dart';
+import '../models/category_budget.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
 import '../models/month_summary.dart';
@@ -63,12 +64,27 @@ class ExpenseProvider extends ChangeNotifier {
     } catch (error) {
       debugPrint('Chargement SQLite impossible : $error');
     }
+    // Limites par catégorie (chatbot) : lecture SÉPARÉE, pour qu'un échec
+    // ne bloque jamais le chargement des dépenses et des budgets.
+    try {
+      final categoryRows = await db.categoryBudgetsOf(userId);
+      if (identical(settings, _settings)) {
+        for (final row in categoryRows) {
+          final CategoryBudget b = CategoryBudget.fromRow(row);
+          (_categoryBudgets[b.month] ??= <String, double>{})[b.category] =
+              b.limitMad;
+        }
+      }
+    } catch (error) {
+      debugPrint('Limites par catégorie non chargées : $error');
+    }
     if (identical(settings, _settings)) notifyListeners();
   }
 
   void clear() {
     _expenses.clear();
     _budgets.clear();
+    _categoryBudgets.clear();
     _settings = ExpenseSettings();
     _selectedMonth = monthKeyOf(DateTime.now());
     _nextId = 1;
@@ -109,6 +125,10 @@ class ExpenseProvider extends ChangeNotifier {
 
   /// Budgets par mois, clé au format « 2026-12 ».
   final Map<String, double> _budgets = <String, double>{};
+
+  /// Limites par catégorie : mois « 2026-12 » -> (catégorie -> limite).
+  final Map<String, Map<String, double>> _categoryBudgets =
+      <String, Map<String, double>>{};
 
   /// Compteur d'identifiants : remplace l'AUTOINCREMENT de la base de données.
   int _nextId = 1;
@@ -296,6 +316,59 @@ class ExpenseProvider extends ChangeNotifier {
       final ({int year, int month}) parts = _monthParts(monthKey);
       _persist((DatabaseHelper db, int userId) =>
           db.deleteBudget(userId, parts.month, parts.year));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Limites par catégorie — écrites par le chatbot APRÈS confirmation
+  // ---------------------------------------------------------------------------
+
+  /// Toutes les limites (vue non modifiable) : mois -> (catégorie -> limite).
+  Map<String, Map<String, double>> get categoryBudgets =>
+      Map<String, Map<String, double>>.unmodifiable(<String, Map<String, double>>{
+        for (final MapEntry<String, Map<String, double>> e
+            in _categoryBudgets.entries)
+          e.key: Map<String, double>.unmodifiable(e.value),
+      });
+
+  /// Limites du mois [monthKey] (catégorie -> limite), vide si aucune.
+  Map<String, double> categoryBudgetsFor(String monthKey) =>
+      Map<String, double>.unmodifiable(
+        _categoryBudgets[monthKey] ?? const <String, double>{},
+      );
+
+  /// Remplace toutes les limites du mois [monthKey] par [budgets].
+  /// Comme setBudget : on attend SQLite avant de mettre l'écran à jour.
+  Future<void> saveCategoryBudgets(
+    String monthKey,
+    List<CategoryBudget> budgets,
+  ) async {
+    final DatabaseHelper? db = _db;
+    if (db != null) {
+      final int? userId = _userId;
+      if (userId == null) throw StateError('Session fermée');
+      final settings = _settings;
+      final parts = _monthParts(monthKey);
+      await db.saveCategoryBudgets(userId, parts.month, parts.year, budgets);
+      if (!identical(settings, _settings)) return;
+    }
+    if (budgets.isEmpty) {
+      _categoryBudgets.remove(monthKey);
+    } else {
+      _categoryBudgets[monthKey] = <String, double>{
+        for (final CategoryBudget b in budgets) b.category: b.limitMad,
+      };
+    }
+    notifyListeners();
+  }
+
+  /// Supprime les limites par catégorie du mois [monthKey].
+  void deleteCategoryBudgets(String monthKey) {
+    if (_categoryBudgets.remove(monthKey) != null) {
+      notifyListeners();
+      final ({int year, int month}) parts = _monthParts(monthKey);
+      _persist((DatabaseHelper db, int userId) =>
+          db.deleteCategoryBudgets(userId, parts.month, parts.year));
     }
   }
 
