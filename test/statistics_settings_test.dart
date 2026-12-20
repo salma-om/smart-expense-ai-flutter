@@ -66,7 +66,7 @@ void main() {
       find.text('Budget dépassé de ${DashboardHelpers.formatMad(20)}'),
       findsOneWidget,
     );
-  });
+ });
 
   testWidgets('« Budget non défini » ouvre l\'onglet Paramètres', (
     WidgetTester tester,
