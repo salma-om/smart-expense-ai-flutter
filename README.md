@@ -28,9 +28,11 @@ locaux et base SQLite. Aucune donnée ne quitte le téléphone.
   d'une catégorie sur 6 mois, observations par règles locales (étiquetées
   « simulation locale »).
 
-- **Assistant (chatbot local)** : questions en français sur ses dépenses et
-  planification du budget par catégorie, avec confirmation. Règles locales,
-  aucune IA réelle. Voir la section « Chatbot local » ci-dessous.
+- **Assistant** (icône robot en haut de chaque page) : questions en français
+  sur ses dépenses et planification du budget par catégorie, avec
+  confirmation, par des règles locales. Option : conseils rédigés par un
+  assistant en ligne (backend RAG + Gemini), désactivé par défaut. Voir la
+  section « Assistant : règles locales et Gemini » ci-dessous.
 
 - **Limites par catégorie** : créées avec l'Assistant. Alertes de dépassement
   sur l'accueil et dans Statistiques, liste et suppression dans Paramètres.
@@ -84,14 +86,48 @@ précis (`git add lib/ test/ docs/`), jamais `git add .`.
 
 
 
-## Chatbot local
+## Assistant : règles locales et Gemini
 
-Onglet **Assistant** de la barre du bas. Le chatbot fonctionne **sans IA
-réelle** : il applique des règles locales, et rien n'est envoyé sur Internet.
-Chaque réponse porte l'étiquette « simulation locale ». La proposition de
-répartition porte en plus « résultat illustratif ».
+Ouvrir l'assistant avec l'**icône robot** en haut à droite, sur chaque page.
+Un seul assistant, **deux moteurs** (`lib/providers/chat_provider.dart`) :
 
-### Comment il fonctionne
+| Question | Moteur | Mention affichée |
+|---|---|---|
+| Chiffres (total, budget restant, catégorie principale, comparaison) et planification du budget | **Règles locales**, sur le téléphone | « simulation locale » (+ « résultat illustratif » sur la proposition) |
+| Question non comprise par les règles, ou demande de conseil (« comment économiser… ») | **Assistant en ligne** (backend RAG + Gemini), **seulement s'il est activé** dans Paramètres | « Réponse générée par IA (Gemini) · conseils généraux, peut contenir des erreurs » |
+
+- **Gemini ne calcule jamais et n'enregistre jamais rien.** Il reçoit
+  seulement la question et les totaux du mois concerné, calculés par
+  `expense_calculator.dart` (mêmes chiffres que Statistiques), jamais le
+  détail des dépenses.
+- **Désactivé par défaut** (et à chaque démarrage) : Paramètres →
+  « Assistant en ligne (Gemini) ».
+- **Repli** : si le backend est arrêté ou sans internet, la réponse locale
+  s'affiche avec le message « Assistant en ligne indisponible ».
+- La conversation est effacée au changement de compte.
+
+### Lancer l'assistant en ligne (facultatif)
+
+Le backend Python est décrit dans `backend/README.md` (clé gratuite Google
+AI Studio dans `backend/.env`, **jamais commitée** : `.env` est ignoré par
+git). En résumé :
+
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env      # puis coller sa clé dans .env
+python -m app.ingest              # indexe assets/knowledge/*.md
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+- **Émulateur Android** : l'application appelle `http://10.0.2.2:8000`
+  (le PC vu depuis l'émulateur).
+- **Vrai téléphone (USB)** : lancer `adb reverse tcp:8000 tcp:8000`, puis
+  l'application joint le backend du PC. Ne pas ouvrir le serveur au Wi-Fi.
+
+### Moteur local : comment il fonctionne
 
 Chaque message passe par 5 étapes (`lib/services/chatbot_service.dart`) :
 
@@ -143,13 +179,17 @@ Dans l'application :
 
 1. Ajouter quelques dépenses de démonstration (par exemple « Taxi » 30 MAD,
    « Restaurant » 80 MAD).
-2. Onglet **Assistant** : toucher un des 3 exemples, ou écrire
+2. Icône **Assistant** en haut : toucher un exemple, ou écrire
    « combien en transports ce mois ? ». Le total doit être le même que dans
    **Stats**.
 3. Écrire « j'ai un budget de 1000 MAD », ajuster avec −/+ (Valider est
    désactivé si le total n'est pas 100 %), puis **Valider**.
 4. Vérifier l'alerte « Limite dépassée » sur l'**Accueil** et dans **Stats**,
    et la liste des limites dans **Paramètres**.
+5. Sans backend, écrire « comment économiser sur mes courses ? » : réponse
+   locale (assistant en ligne désactivé). Avec le backend lancé et
+   l'interrupteur activé dans Paramètres : réponse de Gemini, avec sa
+   mention.
 
 Tests automatiques du chatbot :
 
@@ -159,12 +199,18 @@ flutter test test/chatbot_service_test.dart         # intentions, réponses, con
 flutter test test/budget_planner_service_test.dart  # répartition (somme = budget)
 flutter test test/expense_calculator_test.dart      # mêmes calculs que Statistiques
 flutter test test/chat_screen_test.dart             # écran, carte, même total que Stats
+flutter test test/chat_provider_test.dart           # 2 moteurs, repli, Gemini désactivé
+flutter test test/chat_stats_test.dart              # totaux envoyés à Gemini
 flutter test test/category_budget_storage_test.dart # enregistrement des limites
 flutter test test/category_limits_ui_test.dart      # alertes accueil / Stats / Paramètres
 ```
 
-Décisions produit et plan technique : `docs/chatbot_decisions_produit.md` et
-`docs/chatbot_implementation.md`.
+Les tests n'appellent jamais internet : le backend est remplacé par un faux
+(`test/chat_test_helpers.dart`).
+
+Décisions produit et plan technique : `docs/chatbot_decisions_produit.md`,
+`docs/chatbot_implementation.md`. Comparaison des deux versions fusionnées :
+`docs/comparaison_produit.md`, `docs/comparaison_technique.md`.
 
 ## Base de données
 
