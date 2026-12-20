@@ -37,6 +37,10 @@ migrate_working_dir/
 .venv/
 venv/
 
+# Secrets (clé Gemini du backend) : jamais versionnés
+.env
+*.env
+
 # Symbolication related
 app.*.symbols
 
