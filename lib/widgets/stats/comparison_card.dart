@@ -7,12 +7,10 @@ import '../../utils/stats_format.dart';
 import '../dashboard/panel.dart';
 import 'stats_empty_state.dart';
 
-/// Comparaison de deux mois : référence (A) puis mois comparé (B).
-/// Écart = B - A, au global puis par catégorie.
 class ComparisonCard extends StatelessWidget {
   final PeriodComparison comparison;
-  final String labelA; // mois de référence, « Novembre 2026 »
-  final String labelB; // mois comparé, « Décembre 2026 »
+  final String labelA; 
+  final String labelB; 
 
   const ComparisonCard({
     super.key,

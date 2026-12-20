@@ -1,34 +1,16 @@
-/// Observations de l'écran Statistiques, produites par des RÈGLES LOCALES
-/// fixes (aucun modèle d'IA). Chaque observation vient d'une règle
-/// ci-dessous ; l'interface l'affiche avec l'étiquette « simulation locale ».
-/// Fonctions pures : aucun import Flutter ni SQLite.
+
 library;
 
 import '../models/category_total.dart';
 import '../models/stats_models.dart';
 import 'stats_calculator.dart';
 
-/// Règle qui a produit l'observation.
 enum ObservationRule {
-  /// Total du mois en hausse d'au moins [kTotalChangePct] %.
   totalUp,
-
-  /// Total du mois en baisse d'au moins [kTotalChangePct] %.
   totalDown,
-
-  /// Catégorie en hausse d'au moins [kCategoryChangePct] % et
-  /// [kCategoryMinDeltaMad] MAD.
   categoryUp,
-
-  /// Catégorie absente du mois de référence, au moins
-  /// [kCategoryMinDeltaMad] MAD ce mois-ci.
   categoryNew,
-
-  /// Catégorie en baisse d'au moins [kCategoryChangePct] % et
-  /// [kCategoryMinDeltaMad] MAD.
   categoryDown,
-
-  /// Une catégorie représente au moins [kDominantShare] du mois.
   dominant,
 }
 
@@ -66,10 +48,7 @@ class Observation {
   });
 }
 
-/// Applique les règles, dans cet ordre de priorité : total, hausses
-/// (la plus forte d'abord), nouvelles catégories, baisses, dominante.
-/// [comparison] compare le mois de référence (A) au mois affiché (B) ;
-/// [monthTotals] sont les totaux par catégorie du mois affiché.
+
 List<Observation> buildObservations(
   PeriodComparison comparison,
   List<CategoryTotal> monthTotals,

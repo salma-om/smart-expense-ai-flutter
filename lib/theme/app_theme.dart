@@ -1,53 +1,65 @@
 import 'package:flutter/material.dart';
 
-/// Palette du tableau de bord, reprise de la maquette « SmartExpense Mobile ».
 class AppColors {
   AppColors._();
 
-  /// Couleur du texte principal (encre).
   static const Color ink = Color(0xFF19314D);
 
-  /// Texte secondaire (gris bleuté).
   static const Color muted = Color(0xFF708096);
 
-  /// Bleu d'accent (actions, liens, tab actif).
   static const Color blue = Color(0xFF365DDD);
 
-  /// Bleu très clair (fonds de badges, tab actif).
   static const Color blueSoft = Color(0xFFEAF0FF);
 
-  /// Bleu marine du hero « reste estimé ».
   static const Color navy = Color(0xFF244681);
 
-  /// Bleu marine profond (dégradé du hero).
   static const Color navyDeep = Color(0xFF173354);
 
-  /// Fond général de l'application.
   static const Color paper = Color(0xFFF5F7FC);
 
-  /// Couleur des bordures de cartes.
   static const Color line = Color(0xFFE7EBF3);
 
-  /// Séparateurs internes des listes.
   static const Color divider = Color(0xFFEDF0F6);
 
-  /// Rouge d'alerte (dépassement).
   static const Color red = Color(0xFFB63851);
 
-  /// Fond rose de l'alerte.
   static const Color redSoft = Color(0xFFFFF0F3);
 
-  /// Bordure rose de l'alerte.
   static const Color redLine = Color(0xFFEFD2D9);
 
-  /// Vert « sous contrôle ».
   static const Color green = Color(0xFF16755E);
 
-  /// Orange « vigilance ».
   static const Color orange = Color(0xFFC2761F);
 
-  /// Fond neutre des rails de progression.
   static const Color rail = Color(0xFFEDF0F7);
+}
+
+class AppContextColors {
+  const AppContextColors();
+
+  Color get ink => AppColors.ink;
+  Color get muted => AppColors.muted;
+  Color get blue => AppColors.blue;
+  Color get blueSoft => AppColors.blueSoft;
+  Color get navy => AppColors.navy;
+  Color get navyDeep => AppColors.navyDeep;
+  Color get paper => AppColors.paper;
+  Color get line => AppColors.line;
+  Color get divider => AppColors.divider;
+  Color get red => AppColors.red;
+  Color get redSoft => AppColors.redSoft;
+  Color get redLine => AppColors.redLine;
+  Color get green => AppColors.green;
+  Color get orange => AppColors.orange;
+  Color get rail => AppColors.rail;
+
+  /// Fond des cartes et barres (blanc pur, comme la maquette).
+  Color get surface => Colors.white;
+}
+
+/// Raccourci `context.colors.<couleur>` utilisé dans tous les écrans.
+extension AppColorsOnContext on BuildContext {
+  AppContextColors get colors => const AppContextColors();
 }
 
 /// Thème Material 3 de l'application.

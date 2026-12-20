@@ -6,7 +6,6 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 import '../expense_tile.dart';
 
-/// Ouvre la liste des dépenses d'une catégorie sur la période.
 Future<void> showCategoryExpenses(
   BuildContext context, {
   required String category,

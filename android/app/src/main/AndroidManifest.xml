@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Requis pour appeler le backend RAG (et en release). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="SmartExpense AI"
         android:name="${applicationName}"

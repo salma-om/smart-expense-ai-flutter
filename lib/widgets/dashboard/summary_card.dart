@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// Grille de quatre tuiles de synthèse, deux par ligne.
 class SummaryCard extends StatelessWidget {
   final List<StatTile> tiles;
 

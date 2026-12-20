@@ -1,5 +1,4 @@
-/// Données des graphiques de l'écran Statistiques : fonctions PURES,
-/// sans Flutter ni fl_chart.
+
 library;
 
 import '../models/category_total.dart';
@@ -7,13 +6,8 @@ import '../models/expense.dart';
 import '../models/stats_models.dart';
 import 'stats_calculator.dart';
 
-/// Libellé de la part qui regroupe les plus petites catégories.
-/// Distinct de la catégorie « Autres » proposée dans le formulaire.
 const String kGroupedSliceLabel = 'Autres catégories';
 
-/// Parts de l'anneau : les [maxSlices] - 1 plus grosses catégories, puis
-/// une part qui regroupe le reste s'il y a plus de [maxSlices] catégories.
-/// La somme des parts est égale au total des [totals].
 List<DonutSlice> donutSlices(List<CategoryTotal> totals, {int maxSlices = 6}) {
   assert(maxSlices >= 2, 'il faut au moins deux parts');
   final int grand = totals.fold<int>(
@@ -45,15 +39,12 @@ List<DonutSlice> donutSlices(List<CategoryTotal> totals, {int maxSlices = 6}) {
   return List<DonutSlice>.unmodifiable(slices);
 }
 
-/// Les [months] mois qui finissent par [end] (inclus), du plus ancien au
-/// plus récent.
 List<StatsPeriod> trailingPeriods(StatsPeriod end, int months) => <StatsPeriod>[
   for (int i = months - 1; i >= 0; i--)
     StatsPeriod.of(DateTime(end.year, end.month - i)),
 ];
 
-/// Total de [category] pour chacun des [months] mois finissant par [end].
-/// Un mois sans dépense de cette catégorie vaut 0.
+
 List<TrendPoint> categoryTrend(
   List<Expense> all,
   String category,

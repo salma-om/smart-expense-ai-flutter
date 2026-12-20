@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 
-/// Bandeau rouge affiché seulement quand le budget est dépassé.
 class BudgetAlertBanner extends StatelessWidget {
-  final double overspend; // montant dépassé, toujours positif
-  final double budget; // limite du mois
+  final double overspend; 
+  final double budget;
 
   const BudgetAlertBanner({
     super.key,

@@ -14,7 +14,6 @@ import 'package:smartexpense_dashboard/widgets/expense_tile.dart';
 import 'package:smartexpense_dashboard/widgets/stats/category_totals_card.dart';
 import 'package:smartexpense_dashboard/widgets/stats/category_expenses_sheet.dart';
 
-/// Tests de l'écran Statistiques (critères d'acceptation de la spec produit).
 void main() {
   final DateTime now = DateTime.now();
   final DateTime thisMonth = DateTime(now.year, now.month, 2);
