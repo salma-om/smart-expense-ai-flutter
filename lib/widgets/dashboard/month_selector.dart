@@ -4,10 +4,9 @@ import '../../providers/expense_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 
-/// Sélecteur de période : flèches, dialogue mois + année, retour au mois actuel.
 class MonthSelector extends StatelessWidget {
-  final String monthKey; // période affichée, « 2026-12 »
-  final ValueChanged<String> onChanged; // nouvelle clé choisie
+  final String monthKey; 
+  final ValueChanged<String> onChanged;
 
   const MonthSelector({
     super.key,

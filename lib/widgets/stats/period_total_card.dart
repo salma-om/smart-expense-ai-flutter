@@ -4,11 +4,10 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 import '../dashboard/panel.dart';
 
-/// Total général dépensé sur la période et nombre de dépenses.
 class PeriodTotalCard extends StatelessWidget {
   final double total;
   final int count;
-  final String monthLabel; // « Décembre 2026 »
+  final String monthLabel; 
 
   const PeriodTotalCard({
     super.key,

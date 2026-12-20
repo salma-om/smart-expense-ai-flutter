@@ -47,18 +47,15 @@ void main() {
   IconButton sendButton(WidgetTester tester) =>
       tester.widget<IconButton>(find.byKey(const Key('chat-send')));
 
-  testWidgets('l\'onglet Assistant est dans la navigation', (
+  testWidgets('bouton Assistant dans la barre du haut, barre du bas inchangée', (
     WidgetTester tester,
   ) async {
     useTallSurface(tester);
     await tester.pumpWidget(wrap(ExpenseProvider(), const MainShell()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey<String>('tab-Assistant')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('chat-local-banner')), findsOneWidget);
-    expect(find.textContaining('simulation locale'), findsWidgets);
-
+    expect(find.byKey(const Key('assistant-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('tab-Assistant')), findsNothing);
     // Les autres onglets restent accessibles.
     await tester.tap(find.byKey(const ValueKey<String>('tab-Paramètres')));
     await tester.pumpAndSettle();
@@ -68,7 +65,7 @@ void main() {
     expect(find.text('Statistiques'), findsOneWidget);
   });
 
-  testWidgets('barre à 6 éléments et chat sur un écran de 360 px', (
+  testWidgets('chat et carte sur un écran de 360 px', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2220); // 360 x 740 dp
@@ -78,8 +75,7 @@ void main() {
 
     await tester.pumpWidget(wrap(ExpenseProvider(), const MainShell()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey<String>('tab-Assistant')));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(wrap(ExpenseProvider(), const ChatScreen()));
     await ask(tester, 'Aide');
     await ask(tester, 'J\'ai un budget de 12345,67 MAD');
     await tester.drag(find.byKey(const Key('chat-list')), const Offset(0, 300));

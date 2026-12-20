@@ -7,9 +7,7 @@ import 'package:smartexpense_dashboard/screens/add_expense_screen.dart';
 import 'package:smartexpense_dashboard/screens/main_shell.dart';
 import 'package:smartexpense_dashboard/theme/app_theme.dart';
 
-/// Tests de fumée de l'application fusionnée : le shell démarre sur le
-/// tableau de bord, la barre de navigation répond, et le formulaire
-/// d'ajout écrit bien dans le provider partagé.
+
 void main() {
   /// Surface assez haute pour que les pages tiennent à l'écran.
   void useTallSurface(WidgetTester tester) {

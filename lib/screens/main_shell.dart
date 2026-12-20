@@ -4,7 +4,7 @@ import '../models/expense.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_top_bar.dart';
 import 'add_expense_screen.dart';
-import 'chat_screen.dart';
+import 'chatbot/chatbot_screen.dart';
 import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
 import 'settings_screen.dart';
@@ -22,7 +22,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   /// Onglet affiché : 0 = accueil (dashboard), 1 = dépenses,
-  /// 2 = statistiques, 3 = paramètres, 4 = assistant (chatbot local).
+  /// 2 = statistiques, 3 = paramètres.
   int _index = 0;
   final _settingsScrollController = ScrollController();
 
@@ -38,8 +38,7 @@ class _MainShellState extends State<MainShell> {
         0 => 0,
         1 => 1,
         2 => 3,
-        3 => 5,
-        4 => 4,
+        3 => 4,
         _ => 0,
       };
 
@@ -65,6 +64,15 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  /// Ouvre l'assistant conversationnel par-dessus l'écran courant.
+  void _openChat() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const ChatbotScreen(),
+      ),
+    );
+  }
+
   /// Ouvre la fiche de MODIFICATION d'une dépense (tap depuis le dashboard).
   void _openEditor(Expense expense) {
     Navigator.of(context).push<void>(
@@ -74,7 +82,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// Gère les 6 positions de la barre : 2 = formulaire, le reste = onglets.
+  /// Gère les 5 positions de la barre : 2 = formulaire, le reste = onglets.
   void _onTabSelected(int barIndex) {
     switch (barIndex) {
       case 2:
@@ -84,9 +92,6 @@ class _MainShellState extends State<MainShell> {
         _go(2); // Statistiques
         return;
       case 4:
-        _go(4); // Assistant
-        return;
-      case 5:
         _go(3); // Paramètres
         return;
       default:
@@ -108,12 +113,14 @@ class _MainShellState extends State<MainShell> {
       const ExpensesScreen(),
       StatisticsScreen(onOpenSettings: _openBudgetSettings),
       SettingsScreen(scrollController: _settingsScrollController),
-      const ChatScreen(),
     ];
 
     return Scaffold(
-      // Barre de marque commune aux quatre onglets + déconnexion.
-      appBar: AppTopBar(trailing: _logoutButton()),
+      // Barre de marque commune aux quatre onglets + accès assistant.
+      appBar: AppTopBar(
+        trailing: _logoutButton(),
+        onAssistant: _openChat,
+      ),
       body: MediaQuery.removePadding(
         context: context,
         // La barre du haut gère déjà la zone de statut : pas de double marge.
@@ -137,16 +144,16 @@ class _MainShellState extends State<MainShell> {
       tooltip: 'Se déconnecter',
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-      icon: const Icon(
+      icon: Icon(
         Icons.logout_rounded,
         size: 19,
-        color: AppColors.ink,
+        color: context.colors.ink,
       ),
     );
   }
 }
 
-/// Barre de navigation inférieure : 5 onglets + bouton « Ajouter » surélevé.
+/// Barre de navigation inférieure : 4 onglets + bouton central surélevé.
 class _BottomBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
@@ -156,13 +163,13 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colors.surface,
       child: Container(
         decoration: BoxDecoration(
-          border: const Border(top: BorderSide(color: AppColors.line)),
+          border: Border(top: BorderSide(color: context.colors.line)),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: AppColors.ink.withAlpha(8),
+              color: context.colors.ink.withAlpha(8),
               blurRadius: 24,
               offset: const Offset(0, -8),
             ),
@@ -174,12 +181,11 @@ class _BottomBar extends StatelessWidget {
             height: 66,
             child: Row(
               children: <Widget>[
-                _tab(0, Icons.home_rounded, 'Accueil'),
-                _tab(1, Icons.receipt_long_rounded, 'Dépenses'),
-                _addTab(2),
-                _tab(3, Icons.bar_chart_rounded, 'Stats'),
-                _tab(4, Icons.smart_toy_rounded, 'Assistant'),
-                _tab(5, Icons.tune_rounded, 'Paramètres'),
+                _tab(context, 0, Icons.home_rounded, 'Accueil'),
+                _tab(context, 1, Icons.receipt_long_rounded, 'Dépenses'),
+                _addTab(context, 2),
+                _tab(context, 3, Icons.bar_chart_rounded, 'Stats'),
+                _tab(context, 4, Icons.tune_rounded, 'Paramètres'),
               ],
             ),
           ),
@@ -189,9 +195,14 @@ class _BottomBar extends StatelessWidget {
   }
 
   /// Onglet standard : pilule d'icône + libellé, actif = bleu.
-  Widget _tab(int tabIndex, IconData icon, String label) {
+  Widget _tab(
+    BuildContext context,
+    int tabIndex,
+    IconData icon,
+    String label,
+  ) {
     final bool selected = index == tabIndex;
-    final Color color = selected ? AppColors.blue : const Color(0xFF7D8BA0);
+    final Color color = selected ? AppColors.blue : context.colors.muted;
 
     return Expanded(
       child: Semantics(
@@ -210,14 +221,14 @@ class _BottomBar extends StatelessWidget {
                 height: 26,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected ? AppColors.blueSoft : Colors.transparent,
+                  color: selected ? context.colors.blueSoft : Colors.transparent,
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Icon(icon, size: 20, color: color),
               ),
               const SizedBox(height: 3),
               // Une seule ligne : le libellé rétrécit s'il manque de place
-              // (6 éléments dans la barre, petits écrans, grand texte).
+              // (petits écrans, grand texte d'accessibilité).
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -238,7 +249,7 @@ class _BottomBar extends StatelessWidget {
   }
 
   /// Bouton central « Ajouter » : carré bleu surélevé, bordure blanche.
-  Widget _addTab(int tabIndex) {
+  Widget _addTab(BuildContext context, int tabIndex) {
     return Expanded(
       child: Semantics(
         button: true,
@@ -277,7 +288,7 @@ class _BottomBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const FittedBox(
+                FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     'Ajouter',
@@ -285,7 +296,7 @@ class _BottomBar extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF7D8BA0),
+                      color: context.colors.muted,
                     ),
                   ),
                 ),

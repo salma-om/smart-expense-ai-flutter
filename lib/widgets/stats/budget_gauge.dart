@@ -4,17 +4,13 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 import '../dashboard/panel.dart';
 
-/// Jauge « budget du mois » : dépensé / budget, avec alerte en cas de
-/// dépassement. C'est la seule alerte budget de l'écran Statistiques.
+
 class BudgetGauge extends StatelessWidget {
   final bool hasBudget;
   final double budget;
   final double spent;
-
-  /// Budget - dépensé, négatif en cas de dépassement.
   final double remaining;
 
-  /// Part consommée (1 = 100 %), null si le budget vaut 0.
   final double? ratio;
   final bool isOver;
   final VoidCallback? onOpenSettings;

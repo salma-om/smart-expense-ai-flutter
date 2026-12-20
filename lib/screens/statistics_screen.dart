@@ -26,11 +26,7 @@ import '../widgets/stats/period_total_card.dart';
 import '../widgets/stats/stats_empty_state.dart';
 import '../widgets/stats/stats_highlights.dart';
 
-/// Écran Statistiques : totaux du mois par catégorie et comparaison avec
-/// un autre mois. Les dépenses viennent d'ExpenseProvider (déjà limitées à
-/// l'utilisateur connecté) ; tous les calculs sont dans stats_calculator.
-/// `context.watch` reconstruit l'écran après chaque ajout, modification
-/// ou suppression.
+
 class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({super.key, this.onOpenSettings});
 
@@ -94,15 +90,22 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Text(
+                  Text(
                     'Statistiques',
                     style: TextStyle(
                       fontSize: 27,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -1,
-                      color: AppColors.ink,
+                      color: context.colors.ink,
                     ),
-                  ),
+                  ),const SizedBox(height: 6),
+                    Text(
+                      'Un regard clair sur tes dépenses.',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+
+                    ),
+
+
                   const SizedBox(height: 14),
                   MonthSelector(
                     monthKey: _monthKey,
@@ -192,9 +195,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                             child: const Text('Mois précédent'),
                           ),
                   ),
-                  const Text(
+                  Text(
                     'Comparer avec',
-                    style: TextStyle(fontSize: 11, color: AppColors.muted),
+                    style: TextStyle(fontSize: 11, color: context.colors.muted),
                   ),
                   const SizedBox(height: 6),
                   KeyedSubtree(

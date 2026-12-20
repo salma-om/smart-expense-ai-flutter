@@ -51,10 +51,10 @@ class ExpenseTile extends StatelessWidget {
                       expense.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
+                        color: context.colors.ink,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -62,9 +62,9 @@ class ExpenseTile extends StatelessWidget {
                       category,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
-                        color: AppColors.muted,
+                        color: context.colors.muted,
                       ),
                     ),
                   ],
@@ -78,27 +78,27 @@ class ExpenseTile extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     DashboardHelpers.formatMad(expense.amountMad),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      color: context.colors.ink,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     DashboardHelpers.shortDate(expense.date),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
-                      color: AppColors.muted,
+                      color: context.colors.muted,
                     ),
                   ),
                 ],
               ),
               const SizedBox(width: 6),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 16,
-                color: Color(0xFFA6B2C6),
+                color: context.colors.muted,
               ),
             ],
           ),

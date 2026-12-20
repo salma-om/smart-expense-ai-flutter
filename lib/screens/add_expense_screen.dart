@@ -7,13 +7,11 @@ import '../providers/expense_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/dashboard_helpers.dart';
 import '../widgets/app_top_bar.dart';
+import 'chatbot/chatbot_screen.dart';
 
 
 
-/// Le formulaire écrit dans le provider partagé : le tableau de bord et la
-/// page « Mes dépenses » se mettent à jour tout seuls (notifyListeners).
 class AddExpenseScreen extends StatefulWidget {
-  /// Dépense à modifier (null = nouvelle dépense).
   final Expense? expense;
 
   const AddExpenseScreen({super.key, this.expense});
@@ -242,6 +240,15 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
   }
 
+  /// Ouvre l'assistant conversationnel par-dessus le formulaire.
+  void _openChat() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const ChatbotScreen(),
+      ),
+    );
+  }
+
   /// Bouton retour (coin droit du titre).
   Widget _backButton() {
     return Material(
@@ -432,8 +439,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Barre de marque commune à toutes les pages.
-      appBar: const AppTopBar(),
+      // Barre de marque commune à toutes les pages + accès assistant.
+      appBar: AppTopBar(onAssistant: _openChat),
       body: SafeArea(
         // La barre du haut gère déjà la zone de statut.
         top: false,

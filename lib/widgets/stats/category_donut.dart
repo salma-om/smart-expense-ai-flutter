@@ -6,9 +6,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 import '../dashboard/panel.dart';
 
-/// Anneau de répartition du mois par catégorie, avec sa légende.
 class CategoryDonut extends StatelessWidget {
-  final List<DonutSlice> slices; // non vide, déjà triées
+  final List<DonutSlice> slices; 
   final double total;
 
   const CategoryDonut({super.key, required this.slices, required this.total});

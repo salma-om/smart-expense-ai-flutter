@@ -35,20 +35,20 @@ class ExpensesScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
               children: <Widget>[
                 // En-tête.
-                const Text(
+                Text(
                   'Mes dépenses',
                   style: TextStyle(
                     fontSize: 27,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -1,
                     height: 1.2,
-                    color: AppColors.ink,
+                    color: context.colors.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Recherche, filtre et modifie tes dépenses.',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: TextStyle(fontSize: 12, color: context.colors.muted),
                 ),
                 const SizedBox(height: 18),
 
@@ -62,17 +62,17 @@ class ExpensesScreen extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       '${p.expenses.length} dépense(s)',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.muted,
+                        color: context.colors.muted,
                       ),
                     ),
                     Text(
                       DashboardHelpers.formatMad(p.total),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.ink,
+                        color: context.colors.ink,
                       ),
                     ),
                   ],
@@ -99,20 +99,20 @@ class ExpensesScreen extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.colors.line),
       ),
       child: Column(
         children: <Widget>[
           for (int i = 0; i < expenses.length; i++) ...<Widget>[
             if (i > 0)
-              const Divider(height: 1, color: AppColors.divider),
+              Divider(height: 1, color: context.colors.divider),
             Dismissible(
               key: ValueKey<int>(expenses[i].id!),
               direction: DismissDirection.endToStart,
               background: Container(
-                color: AppColors.red,
+                color: context.colors.red,
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 18),
                 child: const Icon(
@@ -149,22 +149,22 @@ class _EmptyList extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 27),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.colors.line),
       ),
-      child: const Column(
+      child: Column(
         children: <Widget>[
           Icon(
             Icons.receipt_long_rounded,
             size: 30,
-            color: AppColors.muted,
+            color: context.colors.muted,
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Text(
             'Aucune dépense ici.\nAjoute une dépense ou élargis la période.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, height: 1.7, color: AppColors.muted),
+            style: TextStyle(fontSize: 12, height: 1.7, color: context.colors.muted),
           ),
         ],
       ),

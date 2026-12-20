@@ -6,7 +6,7 @@ import 'package:smartexpense_dashboard/models/category_budget.dart';
 import 'package:smartexpense_dashboard/models/expense.dart';
 import 'package:smartexpense_dashboard/providers/expense_provider.dart';
 import 'package:smartexpense_dashboard/screens/dashboard_screen.dart';
-import 'package:smartexpense_dashboard/screens/main_shell.dart';
+import 'package:smartexpense_dashboard/screens/chat_screen.dart';
 import 'package:smartexpense_dashboard/screens/settings_screen.dart';
 import 'package:smartexpense_dashboard/screens/statistics_screen.dart';
 import 'package:smartexpense_dashboard/theme/app_theme.dart';
@@ -128,11 +128,11 @@ void main() {
   ) async {
     useTallSurface(tester);
     final ExpenseProvider provider = await demo(withLimits: false);
-    await tester.pumpWidget(wrap(provider, const MainShell()));
+    await tester.pumpWidget(wrap(provider, const DashboardScreen()));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('category-limits-alert')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey<String>('tab-Assistant')));
+    await tester.pumpWidget(wrap(provider, const ChatScreen()));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('chat-input')),
@@ -146,7 +146,7 @@ void main() {
 
     // Transport : 15 % de 1000 = 150 MAD de limite, 350 MAD dépensés.
     expect(provider.categoryBudgetsFor(month)['Transport'], 150);
-    await tester.tap(find.byKey(const ValueKey<String>('tab-Accueil')));
+    await tester.pumpWidget(wrap(provider, const DashboardScreen()));
     await tester.pumpAndSettle();
     expect(find.text('Limite dépassée : Transport'), findsOneWidget);
   });

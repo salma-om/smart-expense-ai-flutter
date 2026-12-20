@@ -7,6 +7,7 @@ import '../models/category_budget.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
 import '../models/month_summary.dart';
+import '../utils/dashboard_helpers.dart';
 
 
 class ExpenseProvider extends ChangeNotifier {
@@ -529,6 +530,37 @@ class ExpenseProvider extends ChangeNotifier {
     final double rest = remaining(monthKey);
     if (rest <= 0) return 0;
     return rest / daysLeft;
+  }
+
+  /// Statistiques du mois [monthKey] envoyées à l'assistant.
+  /// Aucune description de dépense ne quitte l'appareil.
+  Map<String, dynamic> chatStatsFor(String monthKey) {
+    final String previousKey = DashboardHelpers.previousMonthKey(monthKey);
+    final bool withBudget = hasBudget(monthKey);
+    final List<CategoryTotal> categories = byCategory(monthKey);
+    final bool over = withBudget && isOverBudget(monthKey);
+    return <String, dynamic>{
+      'month_label': DashboardHelpers.monthLabel(monthKey),
+      'has_budget': withBudget,
+      'budget': budgetFor(monthKey),
+      'spent': spentIn(monthKey),
+      'remaining': withBudget ? remaining(monthKey) : 0.0,
+      'per_day': dailyEstimate(monthKey),
+      'expense_count': inMonth(monthKey).length,
+      'percent_used': percentUsed(monthKey) * 100,
+      'is_over': over,
+      'overspend': over ? overspendAmount(monthKey) : 0.0,
+      'previous_month_label': DashboardHelpers.monthLabel(previousKey),
+      'previous_month_spent': spentIn(previousKey),
+      'previous_month_categories': <Map<String, dynamic>>[
+        for (final CategoryTotal c in byCategory(previousKey))
+          <String, dynamic>{'category': c.category, 'amount': c.amountMad},
+      ],
+      'categories': <Map<String, dynamic>>[
+        for (final CategoryTotal c in categories)
+          <String, dynamic>{'category': c.category, 'amount': c.amountMad},
+      ],
+    };
   }
 
   /// Résumés des [count] derniers mois (mois courant inclus), du plus ancien

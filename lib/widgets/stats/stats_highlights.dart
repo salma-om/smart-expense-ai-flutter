@@ -6,7 +6,6 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 import '../dashboard/panel.dart';
 
-/// Deux cartes de synthèse : catégorie dominante et plus grosse dépense.
 class StatsHighlights extends StatelessWidget {
   final CategoryTotal dominant;
   final Expense largest;

@@ -35,6 +35,14 @@ migrate_working_dir/
 build/
 /coverage/
 
+# Environnements Python locaux (VS Code, backend)
+.venv/
+venv/
+
+# Secrets (clé Gemini du backend) : jamais versionnés
+.env
+*.env
+
 # Symbolication related
 app.*.symbols
 

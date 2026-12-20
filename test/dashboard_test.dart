@@ -12,11 +12,7 @@ import 'package:smartexpense_dashboard/widgets/dashboard/budget_card.dart';
 import 'package:smartexpense_dashboard/widgets/dashboard/category_item.dart';
 import 'package:smartexpense_dashboard/widgets/dashboard/recent_expenses.dart';
 
-/// Tests du tableau de bord amélioré :
-/// * règle de cohérence (somme des catégories == total du mois) ;
-/// * catégorie « Non classée » ;
-/// * sélecteur mois / année et retour au mois actuel ;
-/// * reste estimé négatif et états vides.
+
 void main() {
   String currentMonth() => ExpenseProvider.monthKeyOf(DateTime.now());
 

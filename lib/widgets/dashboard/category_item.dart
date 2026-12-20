@@ -8,9 +8,8 @@ import '../category_limit_badge.dart';
 import 'panel.dart';
 import 'section_header.dart';
 
-/// Ligne d'une catégorie : icône, nom, montant, pourcentage et rail.
 class CategoryRow extends StatelessWidget {
-  final CategoryTotal data; // valeurs déjà calculées par le provider
+  final CategoryTotal data; 
 
   /// Limite de la catégorie (planification du budget), ou null.
   final CategoryLimitStatus? limit;

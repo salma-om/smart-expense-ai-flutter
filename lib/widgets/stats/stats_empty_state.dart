@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// Message affiché à la place d'une liste vide (aucune dépense).
 class StatsEmptyState extends StatelessWidget {
   final String message;
   final IconData icon;

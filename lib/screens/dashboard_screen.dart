@@ -17,12 +17,11 @@ import '../widgets/dashboard/month_selector.dart';
 import '../widgets/dashboard/recent_expenses.dart';
 import '../widgets/dashboard/summary_card.dart';
 
-/// Tableau de bord du mois choisi : affichage seul, tout vient du provider.
 class DashboardScreen extends StatelessWidget {
-  final VoidCallback? onSeeAllCategories; // vers Statistiques
-  final VoidCallback? onOpenSettings; // vers Paramètres
-  final VoidCallback? onSeeAllExpenses; // vers Dépenses
-  final ValueChanged<Expense>? onEditExpense; // vers la modification
+  final VoidCallback? onSeeAllCategories; 
+  final VoidCallback? onOpenSettings; 
+  final VoidCallback? onSeeAllExpenses; 
+  final ValueChanged<Expense>? onEditExpense; 
 
   const DashboardScreen({
     super.key,
@@ -71,16 +70,23 @@ class DashboardScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Text(
+                  Text(
                     'Tableau de bord',
                     style: TextStyle(
                       fontSize: 27,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -1,
-                      color: AppColors.ink,
+                      color: context.colors.ink,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 6),
+                    Text(
+                      'Un regard clair sur tes dépenses.',
+                    style: TextStyle(fontSize: 12, color: context.colors.muted),
+
+                    ),
+
+                const SizedBox(height: 23),
 
                   // Mois et année.
                   MonthSelector(
@@ -106,7 +112,7 @@ class DashboardScreen extends StatelessWidget {
                     tiles: <StatTile>[
                       StatTile(
                         icon: Icons.south_east_rounded,
-                        color: AppColors.red,
+                        color: context.colors.red,
                         label: 'Total dépensé',
                         value: DashboardHelpers.formatMad(
                           spent,
@@ -118,7 +124,9 @@ class DashboardScreen extends StatelessWidget {
                         icon: remaining < 0
                             ? Icons.warning_amber_rounded
                             : Icons.savings_rounded,
-                        color: remaining < 0 ? AppColors.red : AppColors.green,
+                        color: remaining < 0
+                            ? context.colors.red
+                            : context.colors.green,
                         label: 'Reste estimé',
                         value: DashboardHelpers.formatMad(
                           remaining,
@@ -128,14 +136,14 @@ class DashboardScreen extends StatelessWidget {
                       ),
                       StatTile(
                         icon: Icons.receipt_long_rounded,
-                        color: const Color(0xFF6A88AA),
+                        color: context.colors.muted,
                         label: 'Dépenses',
                         value: '${provider.inMonth(month).length}',
                         suffix: 'ce mois',
                       ),
                       StatTile(
                         icon: Icons.savings_rounded,
-                        color: AppColors.green,
+                        color: context.colors.green,
                         label: daysLeft > 0
                             ? 'Reste par jour'
                             : 'Reste en fin de mois',
@@ -252,10 +260,10 @@ class _AdviceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color accent = switch (status) {
-      BudgetStatus.noBudget => AppColors.blue,
-      BudgetStatus.safe => AppColors.green,
-      BudgetStatus.warning => AppColors.orange,
-      BudgetStatus.over => AppColors.red,
+      BudgetStatus.noBudget => context.colors.blue,
+      BudgetStatus.safe => context.colors.green,
+      BudgetStatus.warning => context.colors.orange,
+      BudgetStatus.over => context.colors.red,
     };
 
     return Container(
@@ -271,19 +279,19 @@ class _AdviceCard extends StatelessWidget {
         children: <Widget>[
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+              color: context.colors.ink,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             message,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               height: 1.5,
-              color: Color(0xFF627594),
+              color: context.colors.muted,
             ),
           ),
           if (onAction != null) ...<Widget>[

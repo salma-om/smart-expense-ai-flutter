@@ -5,12 +5,11 @@ import '../theme/app_theme.dart';
 
 
 class DashboardHelpers {
-  DashboardHelpers._(); // classe non instanciable
+  DashboardHelpers._(); 
 
 
   static const List<String> categories = kCategories;
 
-  /// Couleurs d'accent des catégories, issues de la maquette.
   static const Map<String, Color> _categoryColors = <String, Color>{
     'Alimentation': Color(0xFFDE935B),
     'Transport': Color(0xFF4678D6),
@@ -127,7 +126,6 @@ class DashboardHelpers {
     return '${_monthNames[month - 1]} $year';
   }
 
-  /// « 2026-12 » -> « déc. 26 » (utilisé dans le graphique).
   static String monthShortLabel(String monthKey) {
     final List<String> parts = monthKey.split('-');
     if (parts.length != 2) return monthKey;

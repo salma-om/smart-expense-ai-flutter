@@ -6,11 +6,10 @@ import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 import '../dashboard/panel.dart';
 
-/// Évolution sur plusieurs mois d'une catégorie choisie dans une liste.
 class CategoryTrendChart extends StatelessWidget {
-  final List<String> categories; // choix possibles, non vide
-  final String category; // catégorie affichée
-  final List<TrendPoint> points; // du plus ancien au plus récent
+  final List<String> categories;
+  final String category; 
+  final List<TrendPoint> points; 
   final ValueChanged<String> onCategoryChanged;
 
   const CategoryTrendChart({

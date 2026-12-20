@@ -1,14 +1,10 @@
-/// Calculs de l'écran Statistiques : fonctions PURES, sans Flutter ni SQLite.
-/// Les dépenses reçues sont déjà celles de l'utilisateur connecté
-/// (filtrées par user_id dans DatabaseHelper).
+
 library;
 
 import '../models/category_total.dart';
 import '../models/expense.dart';
 import '../models/stats_models.dart';
 
-/// Libellé des dépenses sans catégorie, identique à
-/// `ExpenseProvider.unclassifiedCategory`.
 const String kUnclassifiedCategory = 'Non classée';
 
 /// Catégorie affichée : vide ou espaces -> « Non classée ».
@@ -29,9 +25,6 @@ double totalOf(List<Expense> expenses) =>
     expenses.fold<int>(0, (int sum, Expense e) => sum + toCents(e.amountMad)) /
     100;
 
-/// Totaux par catégorie, triés par total décroissant puis par nom.
-/// La somme des montants est égale à [totalOf], et celle des pourcentages
-/// entiers vaut 100 dès qu'il y a une dépense.
 List<CategoryTotal> totalsByCategory(List<Expense> expenses) {
   final Map<String, int> cents = _centsByCategory(expenses);
   final int grand = cents.values.fold<int>(0, (int s, int v) => s + v);
@@ -54,9 +47,6 @@ List<CategoryTotal> totalsByCategory(List<Expense> expenses) {
   ]);
 }
 
-/// Compare la période [a] (référence) à la période [b].
-/// Une catégorie présente d'un seul côté vaut 0 de l'autre.
-/// Tri par montant de B décroissant, puis A, puis nom.
 PeriodComparison comparePeriods(
   List<Expense> all,
   StatsPeriod a,
@@ -147,11 +137,9 @@ CategoryDelta _delta(String category, int a, int b) => CategoryDelta(
   deltaPct: _pct(a, b),
 );
 
-/// (b - a) / a * 100, ou null si la référence vaut 0.
 double? _pct(int a, int b) => a == 0 ? null : (b - a) / a * 100;
 
-/// Pourcentages entiers au plus fort reste : leur somme vaut 100 si
-/// [total] > 0. À reste égal, le plus gros montant passe en premier.
+
 List<int> _integerPercents(List<int> amounts, int total) {
   if (total == 0) return List<int>.filled(amounts.length, 0);
   final List<int> percents = amounts.map((int v) => v * 100 ~/ total).toList();

@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_top_bar.dart';
+import '../widgets/brand_logo.dart';
+import 'chatbot/chatbot_screen.dart';
 
 
 class AuthScreen extends StatefulWidget {
@@ -76,10 +78,19 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
+  /// Ouvre l'assistant conversationnel depuis la page de connexion.
+  void _openChat() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const ChatbotScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppTopBar(),
+      appBar: AppTopBar(onAssistant: _openChat),
       body: SafeArea(
         // La barre du haut gère déjà la zone de statut.
         top: false,
@@ -89,14 +100,17 @@ class _AuthScreenState extends State<AuthScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
               children: <Widget>[
+                // Logo de l'application en tête de l'écran de connexion.
+                const SizedBox(height: 18),
                 Text(
                   _isLogin ? 'Connexion' : 'Créer un compte',
-                  style: const TextStyle(
+                  style: TextStyle(
+                    
                     fontSize: 27,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -1,
                     height: 1.2,
-                    color: AppColors.ink,
+                    color: context.colors.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -105,7 +119,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ? 'Heureux de te revoir. Accède à tes dépenses.'
                       : 'Un compte local pour séparer les données de '
                           'chaque utilisateur.',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: TextStyle(fontSize: 12, color: context.colors.muted),
                 ),
                 const SizedBox(height: 18),
 
@@ -113,33 +127,33 @@ class _AuthScreenState extends State<AuthScreen> {
                 Container(
                   padding: const EdgeInsets.all(17),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.colors.surface,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.line),
+                    border: Border.all(color: context.colors.line),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       if (!_isLogin) ...<Widget>[
-                        _label('Nom'),
+                        _label(context, 'Nom'),
                         const SizedBox(height: 6),
                         TextField(
                           controller: _nameController,
                           textCapitalization: TextCapitalization.words,
-                          decoration: _input('Ex. Ghizlane'),
+                          decoration: _input(context, 'Ex. Ghizlane'),
                         ),
                         const SizedBox(height: 17),
                       ],
-                      _label('Email'),
+                      _label(context, 'Email'),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         autocorrect: false,
-                        decoration: _input('Ex. ghizlane@gmail.com'),
+                        decoration: _input(context, 'Ex. ghizlane@gmail.com'),
                       ),
                       const SizedBox(height: 17),
-                      _label('Mot de passe'),
+                      _label(context, 'Mot de passe'),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _passwordController,
@@ -148,17 +162,18 @@ class _AuthScreenState extends State<AuthScreen> {
                           if (!_busy) _submit();
                         },
                         decoration: _input(
+                          context,
                           _isLogin ? '••••••' : '6 caractères minimum',
                         ),
                       ),
                       if (!_isLogin) ...<Widget>[
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Mot de passe haché avec sel, jamais stocké en clair.',
                           style: TextStyle(
                             fontSize: 10,
                             height: 1.6,
-                            color: AppColors.muted,
+                            color: context.colors.muted,
                           ),
                         ),
                       ],
@@ -175,7 +190,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         height: 1.6,
-                        color: _error != null ? AppColors.red : AppColors.green,
+                        color: _error != null ? context.colors.red : context.colors.green,
                       ),
                     ),
                   ),
@@ -228,10 +243,10 @@ class _AuthScreenState extends State<AuthScreen> {
                       _isLogin
                           ? 'Pas encore de compte ? Créer un compte'
                           : 'Déjà un compte ? Se connecter',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.blue,
+                        color: context.colors.blue,
                       ),
                     ),
                   ),
@@ -252,10 +267,10 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: Text(
                         'Base locale smart_expense.db. Chaque compte ne voit '
                         'que ses propres dépenses et budgets.',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
                           height: 1.6,
-                          color: AppColors.muted,
+                          color: context.colors.muted,
                         ),
                       ),
                     ),
@@ -269,30 +284,30 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  Widget _label(String text) => Text(
+  Widget _label(BuildContext context, String text) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: AppColors.ink,
+          color: context.colors.ink,
         ),
       );
 
-  InputDecoration _input(String hint) => InputDecoration(
+  InputDecoration _input(BuildContext context, String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF8492A9)),
+        hintStyle: TextStyle(fontSize: 12, color: context.colors.muted),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: context.colors.surface,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        border: _border(),
-        enabledBorder: _border(),
-        focusedBorder: _border(const Color(0xFF7E9CFF)),
+        border: _border(context),
+        enabledBorder: _border(context),
+        focusedBorder: _border(context, const Color(0xFF7E9CFF)),
       );
 
-  OutlineInputBorder _border([Color color = const Color(0xFFDCE3F0)]) =>
+  OutlineInputBorder _border(BuildContext context, [Color? color]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(11),
-        borderSide: BorderSide(color: color),
+        borderSide: BorderSide(color: color ?? context.colors.line),
       );
 }
