@@ -261,4 +261,23 @@ void main() {
       expect(find.byKey(const Key('plan-confirm')), findsOneWidget);
     });
   });
+
+  testWidgets('Paramètres : interrupteur Gemini, désactivé par défaut', (
+    WidgetTester tester,
+  ) async {
+    useTallSurface(tester);
+    final ExpenseProvider expenses = ExpenseProvider();
+    final ChatProvider chat = chatFor(expenses);
+    await tester.pumpWidget(chatApp(expenses, chat, const MainShell()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('tab-Paramètres')));
+    await tester.pumpAndSettle();
+
+    final Finder toggle = find.byKey(const Key('assistant-online-switch'));
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(chat.onlineEnabled, isTrue);
+  });
 }
