@@ -249,6 +249,7 @@ class ChatbotService {
       ChatIntent.categorieDominante => _dominant(a, ctx),
       ChatIntent.comparaison => _comparison(a, ctx),
       ChatIntent.planifierBudget => _plan(a, ctx),
+      ChatIntent.conseil => adviceOfflineReply(),
       ChatIntent.aide => helpReply(),
       ChatIntent.inconnu => unknownReply(),
     };
@@ -398,6 +399,17 @@ class ChatbotService {
         'Je suis un assistant local (sans IA réelle). Je peux te donner le '
         'total d\'une catégorie, ton budget restant, ta catégorie principale, '
         'comparer deux mois, ou t\'aider à répartir un budget.',
+  );
+
+  /// Conseil demandé sans assistant en ligne : les conseils rédigés
+  /// viennent du RAG (Gemini), le moteur local ne fait que des calculs.
+  ChatReply adviceOfflineReply() => const ChatReply(
+    intent: ChatIntent.conseil,
+    suggestions: kChatExamples,
+    text:
+        'Les conseils rédigés viennent de l\'assistant en ligne (Gemini), '
+        'désactivé ou indisponible pour le moment (Paramètres). Je peux en '
+        'revanche calculer tes dépenses ou répartir un budget :',
   );
 
   /// Réponse de secours : jamais d'erreur, toujours des exemples.

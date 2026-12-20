@@ -19,6 +19,10 @@ enum ChatIntent {
   categorieDominante,
   comparaison,
   planifierBudget,
+
+  /// Demande de conseil (économiser, épargner…) : traitée par l'assistant
+  /// en ligne (RAG + Gemini) s'il est activé, sinon message local.
+  conseil,
   aide,
   inconnu,
 }
@@ -30,6 +34,9 @@ const List<ChatIntent> kIntentPriority = <ChatIntent>[
   ChatIntent.budgetRestant,
   ChatIntent.comparaison,
   ChatIntent.categorieDominante,
+  // Avant le total : « comment économiser sur mes courses ? » est un
+  // conseil, pas le total de la catégorie Alimentation.
+  ChatIntent.conseil,
   ChatIntent.totalCategorie,
   ChatIntent.aide,
 ];
@@ -88,7 +95,11 @@ const ChatLanguageRules kFrenchRules = ChatLanguageRules(
     ],
     ChatIntent.planifierBudget: <String>[
       'planifier', 'plan', 'repartir', 'repartition', 'organiser',
-      'j ai un budget', 'budget de', 'propose', 'conseil',
+      'j ai un budget', 'budget de', 'propose',
+    ],
+    ChatIntent.conseil: <String>[
+      'conseil', 'astuce', 'economiser', 'economie', 'epargner', 'epargne',
+      'mettre de cote', 'depenser moins', 'reduire', 'comment gerer',
     ],
     ChatIntent.aide: <String>[
       'aide', 'aider', 'help', 'que peux tu faire', 'exemple', 'bonjour',

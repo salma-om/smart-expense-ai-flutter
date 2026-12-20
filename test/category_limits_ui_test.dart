@@ -6,10 +6,13 @@ import 'package:smartexpense_dashboard/models/category_budget.dart';
 import 'package:smartexpense_dashboard/models/expense.dart';
 import 'package:smartexpense_dashboard/providers/expense_provider.dart';
 import 'package:smartexpense_dashboard/screens/dashboard_screen.dart';
-import 'package:smartexpense_dashboard/screens/chat_screen.dart';
+import 'package:smartexpense_dashboard/providers/chat_provider.dart';
+import 'package:smartexpense_dashboard/screens/chatbot/chatbot_screen.dart';
 import 'package:smartexpense_dashboard/screens/settings_screen.dart';
 import 'package:smartexpense_dashboard/screens/statistics_screen.dart';
 import 'package:smartexpense_dashboard/theme/app_theme.dart';
+
+import 'chat_test_helpers.dart';
 
 /// Alertes de dépassement par catégorie sur l'accueil, dans Statistiques
 /// et dans Paramètres. Données de démonstration uniquement.
@@ -132,7 +135,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('category-limits-alert')), findsNothing);
 
-    await tester.pumpWidget(wrap(provider, const ChatScreen()));
+    await tester.pumpWidget(
+      chatApp(
+        provider,
+        ChatProvider(apiService: FakeChatApi(), expenses: provider),
+        const ChatbotScreen(),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('chat-input')),
