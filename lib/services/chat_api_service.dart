@@ -9,7 +9,12 @@ class ChatApiService {
 
   final String baseUrl;
 
+  /// URL surchargée au lancement (téléphone physique, ou après `adb reverse`) :
+  /// flutter run --dart-define=CHAT_API_URL=http://127.0.0.1:8000
+  static const String _overrideUrl = String.fromEnvironment('CHAT_API_URL');
+
   static String _defaultUrl() {
+    if (_overrideUrl.isNotEmpty) return _overrideUrl;
     // Depuis l'émulateur Android, localhost désigne l'émulateur lui-même.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';
