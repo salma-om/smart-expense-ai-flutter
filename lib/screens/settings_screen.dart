@@ -99,7 +99,7 @@ class SettingsScreen extends StatelessWidget {
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
-                        'Catégorisation par mots-clés : simulation locale. Aucun modèle IA réel n’est exécuté.',
+                        'Les règles que tu ajoutes ou modifies passent avant l’IA locale. Sans modèle IA installé, les règles servent de suggestion par mots-clés (simulation locale).',
                         style: uiText(10, color: muted, height: 1.6),
                       ),
                     ),

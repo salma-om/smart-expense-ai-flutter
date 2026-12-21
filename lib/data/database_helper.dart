@@ -24,7 +24,8 @@ class DatabaseHelper {
     final String path = join(await getDatabasesPath(), _fileName);
     return openDatabase(
       path,
-      version: 1,
+      // v2 : table user_categories (catégories créées par l'utilisateur).
+      version: 2,
       // Clés étrangères : actives à chaque ouverture (pas seulement à la 1re).
       onConfigure: (Database db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (Database db, int version) async {
@@ -64,7 +65,52 @@ class DatabaseHelper {
             user_id INTEGER NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
           )''');
+        await _createUserCategories(db);
       },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) await _createUserCategories(db);
+      },
+    );
+  }
+
+  /// Catégories personnalisées (ex. « Animaux » suggérée par l'IA puis
+  /// confirmée par l'utilisateur). Les 14 catégories de base restent fixes.
+  static Future<void> _createUserCategories(Database db) => db.execute('''
+        CREATE TABLE IF NOT EXISTS user_categories (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL,
+          name TEXT NOT NULL COLLATE NOCASE,
+          created_at TEXT NOT NULL,
+          UNIQUE (user_id, name),
+          FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )''');
+
+  // ---------------------------------------------------------------------------
+  // Catégories personnalisées
+  // ---------------------------------------------------------------------------
+
+  Future<List<String>> userCategoriesOf(int userId) async {
+    final Database db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'user_categories',
+      columns: <String>['name'],
+      where: 'user_id = ?',
+      whereArgs: <Object>[userId],
+      orderBy: 'id',
+    );
+    return <String>[for (final Map<String, Object?> r in rows) r['name']! as String];
+  }
+
+  Future<void> insertUserCategory(int userId, String name) async {
+    final Database db = await database;
+    await db.insert(
+      'user_categories',
+      <String, Object>{
+        'user_id': userId,
+        'name': name,
+        'created_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
     );
   }
 

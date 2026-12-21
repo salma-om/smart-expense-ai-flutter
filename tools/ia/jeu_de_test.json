@@ -1,0 +1,690 @@
+{
+  "avertissement": "Jeu d'évaluation uniquement. Ne pas l'ajouter au RAG.",
+  "cas": [
+    {
+      "description": "kfc avec yassine",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "2 baguettes et du fromage",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "sandwich thon fac",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "ftour avec la famille au resto",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "chrit l7lib w lbid",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "courses BIM",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "pack d'eau Ain Saiss",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "Glovo burger",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "restaurent marocain",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "jus d'avocat",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "bissara au marché",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "kilo de sardines",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "taxi pour aller au stage",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "lbiyi d tran l fes",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "Careem",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "tram aller retour",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "essence scooter",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "ticket parking Morocco Mall",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "grand taxi Salé",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "navette de l'école",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "billet CTM Agadir",
+      "attendu": "Transport",
+      "type": "existante"
+    },
+    {
+      "description": "impression mémoire PFE",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "polycopié de thermodynamique",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "frais d'examen TOEFL",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "cours de soutien en physique",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "ramette papier A4",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "certificat Udemy React",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "inscription en master",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "surligneurs et classeur",
+      "attendu": "Études",
+      "type": "existante"
+    },
+    {
+      "description": "ciné avec les copines",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "billet match Wydad",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "jeu FIFA sur PlayStation Store",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "escape game anniversaire",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "concert Jazzablanca",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "billard avec les amis",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "tome 3 manga",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "diamants Free Fire",
+      "attendu": "Loisirs & sorties",
+      "type": "existante"
+    },
+    {
+      "description": "ordonnance pharmacie",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "dentiste carie",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "radio pulmonaire",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "nouvelles lunettes de vue",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "dwa d rass",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "psychologue séance",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "vaccin grippe",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "loyer janvier",
+      "attendu": "Logement & charges",
+      "type": "existante"
+    },
+    {
+      "description": "facture Amendis",
+      "attendu": "Logement & charges",
+      "type": "existante"
+    },
+    {
+      "description": "bouteille butane",
+      "attendu": "Logement & charges",
+      "type": "existante"
+    },
+    {
+      "description": "ma part de la coloc",
+      "attendu": "Logement & charges",
+      "type": "existante"
+    },
+    {
+      "description": "caution studio",
+      "attendu": "Logement & charges",
+      "type": "existante"
+    },
+    {
+      "description": "syndic de l'immeuble",
+      "attendu": "Logement & charges",
+      "type": "existante"
+    },
+    {
+      "description": "serrurier porte bloquée",
+      "attendu": "Logement & charges",
+      "type": "existante"
+    },
+    {
+      "description": "recharge orange 50",
+      "attendu": "Téléphone & Internet",
+      "type": "existante"
+    },
+    {
+      "description": "tcharji inwi",
+      "attendu": "Téléphone & Internet",
+      "type": "existante"
+    },
+    {
+      "description": "facture fibre Maroc Telecom",
+      "attendu": "Téléphone & Internet",
+      "type": "existante"
+    },
+    {
+      "description": "nouvelle carte SIM",
+      "attendu": "Téléphone & Internet",
+      "type": "existante"
+    },
+    {
+      "description": "pass internet 10 Go",
+      "attendu": "Téléphone & Internet",
+      "type": "existante"
+    },
+    {
+      "description": "rouge à lèvres mat",
+      "attendu": "Hygiène & soins",
+      "type": "existante"
+    },
+    {
+      "description": "coupe chez le barbier",
+      "attendu": "Hygiène & soins",
+      "type": "existante"
+    },
+    {
+      "description": "hammam et gommage",
+      "attendu": "Hygiène & soins",
+      "type": "existante"
+    },
+    {
+      "description": "dentifrice et brosse à dents",
+      "attendu": "Hygiène & soins",
+      "type": "existante"
+    },
+    {
+      "description": "parfum pour moi",
+      "attendu": "Hygiène & soins",
+      "type": "existante"
+    },
+    {
+      "description": "vernis à ongles",
+      "attendu": "Hygiène & soins",
+      "type": "existante"
+    },
+    {
+      "description": "crème CeraVe",
+      "attendu": "Hygiène & soins",
+      "type": "existante"
+    },
+    {
+      "description": "pull LC Waikiki",
+      "attendu": "Vêtements",
+      "type": "existante"
+    },
+    {
+      "description": "chaussures pour l'hiver",
+      "attendu": "Vêtements",
+      "type": "existante"
+    },
+    {
+      "description": "djellaba",
+      "attendu": "Vêtements",
+      "type": "existante"
+    },
+    {
+      "description": "retouche robe",
+      "attendu": "Vêtements",
+      "type": "existante"
+    },
+    {
+      "description": "ceinture en cuir",
+      "attendu": "Vêtements",
+      "type": "existante"
+    },
+    {
+      "description": "hijab et foulards",
+      "attendu": "Vêtements",
+      "type": "existante"
+    },
+    {
+      "description": "Netflix",
+      "attendu": "Abonnements numériques",
+      "type": "existante"
+    },
+    {
+      "description": "spotify famille",
+      "attendu": "Abonnements numériques",
+      "type": "existante"
+    },
+    {
+      "description": "ChatGPT Plus",
+      "attendu": "Abonnements numériques",
+      "type": "existante"
+    },
+    {
+      "description": "stockage iCloud",
+      "attendu": "Abonnements numériques",
+      "type": "existante"
+    },
+    {
+      "description": "abonnement Shahid",
+      "attendu": "Abonnements numériques",
+      "type": "existante"
+    },
+    {
+      "description": "Canva pro mensuel",
+      "attendu": "Abonnements numériques",
+      "type": "existante"
+    },
+    {
+      "description": "chaise pour mon bureau",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "écouteurs bluetooth",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "tbddel lécran d ttilifoun",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "nouveau matelas 1 place",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "clavier mécanique",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "bouilloire électrique",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "ampoules LED",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "réparation du laptop",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "timbre pour le passeport",
+      "attendu": "Frais administratifs",
+      "type": "existante"
+    },
+    {
+      "description": "légalisation copie bac",
+      "attendu": "Frais administratifs",
+      "type": "existante"
+    },
+    {
+      "description": "rendez-vous VFS visa France",
+      "attendu": "Frais administratifs",
+      "type": "existante"
+    },
+    {
+      "description": "frais de tenue de compte",
+      "attendu": "Frais administratifs",
+      "type": "existante"
+    },
+    {
+      "description": "amende radar",
+      "attendu": "Frais administratifs",
+      "type": "existante"
+    },
+    {
+      "description": "traduction acte de naissance",
+      "attendu": "Frais administratifs",
+      "type": "existante"
+    },
+    {
+      "description": "cadeau pour l'anniversaire de ma sœur",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "zakat lfitr",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "don pour l'association",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "argent envoyé à mes parents",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "fleurs pour maman",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "cotisation cadeau prof",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "croquettes Royal Canin pour le chat",
+      "attendu": "Animaux",
+      "type": "nouvelle"
+    },
+    {
+      "description": "vétérinaire pour le chien",
+      "attendu": "Animaux",
+      "type": "nouvelle"
+    },
+    {
+      "description": "litière Catsan",
+      "attendu": "Animaux",
+      "type": "nouvelle"
+    },
+    {
+      "description": "rmel d lmech",
+      "attendu": "Animaux",
+      "type": "nouvelle"
+    },
+    {
+      "description": "graines pour le perroquet",
+      "attendu": "Animaux",
+      "type": "nouvelle"
+    },
+    {
+      "description": "sac de terreau 20 litres",
+      "attendu": "Jardinage & plantes",
+      "type": "nouvelle"
+    },
+    {
+      "description": "pots pour le balcon",
+      "attendu": "Jardinage & plantes",
+      "type": "nouvelle"
+    },
+    {
+      "description": "engrais tomates",
+      "attendu": "Jardinage & plantes",
+      "type": "nouvelle"
+    },
+    {
+      "description": "un petit cactus",
+      "attendu": "Jardinage & plantes",
+      "type": "nouvelle"
+    },
+    {
+      "description": "abonnement salle de sport",
+      "attendu": "Sport & fitness",
+      "type": "nouvelle"
+    },
+    {
+      "description": "whey chocolat",
+      "attendu": "Sport & fitness",
+      "type": "nouvelle"
+    },
+    {
+      "description": "terrain mini foot",
+      "attendu": "Sport & fitness",
+      "type": "nouvelle"
+    },
+    {
+      "description": "tapis pour faire du yoga",
+      "attendu": "Sport & fitness",
+      "type": "nouvelle"
+    },
+    {
+      "description": "riad à Essaouira",
+      "attendu": "Voyages & vacances",
+      "type": "nouvelle"
+    },
+    {
+      "description": "Airbnb Tanger 2 nuits",
+      "attendu": "Voyages & vacances",
+      "type": "nouvelle"
+    },
+    {
+      "description": "vol Ryanair Madrid",
+      "attendu": "Voyages & vacances",
+      "type": "nouvelle"
+    },
+    {
+      "description": "excursion désert Merzouga",
+      "attendu": "Voyages & vacances",
+      "type": "nouvelle"
+    },
+    {
+      "description": "vidange de la voiture",
+      "attendu": "Voiture & moto",
+      "type": "nouvelle"
+    },
+    {
+      "description": "vignette auto",
+      "attendu": "Voiture & moto",
+      "type": "nouvelle"
+    },
+    {
+      "description": "pneu crevé",
+      "attendu": "Voiture & moto",
+      "type": "nouvelle"
+    },
+    {
+      "description": "leçon auto-école",
+      "attendu": "Voiture & moto",
+      "type": "nouvelle"
+    },
+    {
+      "description": "lessive et javel",
+      "attendu": "Maison & ménage",
+      "type": "nouvelle"
+    },
+    {
+      "description": "rouleau de sacs poubelle",
+      "attendu": "Maison & ménage",
+      "type": "nouvelle"
+    },
+    {
+      "description": "bakhour pour la maison",
+      "attendu": "Maison & ménage",
+      "type": "nouvelle"
+    },
+    {
+      "description": "couches pour bébé",
+      "attendu": "Enfants & bébé",
+      "type": "nouvelle"
+    },
+    {
+      "description": "crèche de mon fils",
+      "attendu": "Enfants & bébé",
+      "type": "nouvelle"
+    },
+    {
+      "description": "boîte de lait infantile 2e âge",
+      "attendu": "Enfants & bébé",
+      "type": "nouvelle"
+    },
+    {
+      "description": "achat du mouton pour l'Aïd",
+      "attendu": "Fêtes & traditions",
+      "type": "nouvelle"
+    },
+    {
+      "description": "lhawli",
+      "attendu": "Fêtes & traditions",
+      "type": "nouvelle"
+    },
+    {
+      "description": "dattes et noix pour Achoura",
+      "attendu": "Fêtes & traditions",
+      "type": "nouvelle"
+    },
+    {
+      "description": "parfum offert à ma mère",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "billet d'avion pour le stage à Paris",
+      "attendu": "Voyages & vacances",
+      "type": "nouvelle"
+    },
+    {
+      "description": "ordinateur pour les cours",
+      "attendu": "Équipement & réparation",
+      "type": "existante"
+    },
+    {
+      "description": "menthe pour le thé",
+      "attendu": "Alimentation",
+      "type": "existante"
+    },
+    {
+      "description": "crème prescrite par le dermato",
+      "attendu": "Santé",
+      "type": "existante"
+    },
+    {
+      "description": "Netflix offert à mon frère",
+      "attendu": "Cadeaux & solidarité",
+      "type": "existante"
+    },
+    {
+      "description": "paiement",
+      "attendu": "Catégorie inconnue",
+      "type": "inconnue"
+    },
+    {
+      "description": "achat",
+      "attendu": "Catégorie inconnue",
+      "type": "inconnue"
+    },
+    {
+      "description": "divers",
+      "attendu": "Catégorie inconnue",
+      "type": "inconnue"
+    },
+    {
+      "description": "chi 7aja",
+      "attendu": "Catégorie inconnue",
+      "type": "inconnue"
+    },
+    {
+      "description": "???",
+      "attendu": "Catégorie inconnue",
+      "type": "inconnue"
+    },
+    {
+      "description": "virement",
+      "attendu": "Catégorie inconnue",
+      "type": "inconnue"
+    }
+  ]
+}

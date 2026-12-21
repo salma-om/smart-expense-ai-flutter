@@ -5,6 +5,10 @@
         android:label="SmartExpense AI"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Accès GPU optionnel pour le LLM local (llama.cpp / OpenCL). -->
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
