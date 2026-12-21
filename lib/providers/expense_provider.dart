@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../data/categories.dart';
 import '../data/database_helper.dart';
 import '../data/expense_settings.dart';
 import '../models/budget_status.dart';
@@ -29,6 +30,31 @@ class ExpenseProvider extends ChangeNotifier {
   ExpenseSettings _settings = ExpenseSettings();
   ExpenseSettings get settings => _settings;
 
+  // Catégories créées par l'utilisateur (table user_categories).
+  final List<String> _customCategories = <String>[];
+  List<String> get customCategories => List<String>.unmodifiable(_customCategories);
+
+  /// Les 14 catégories de base suivies des catégories personnalisées.
+  List<String> get allCategories =>
+      <String>[...kCategories, ..._customCategories];
+
+  /// Ajoute une catégorie (après confirmation de l'utilisateur).
+  /// Retourne un message d'erreur, ou null si tout va bien.
+  String? addCustomCategory(String raw) {
+    final String name = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty || name.length > 40) {
+      return 'Le nom doit contenir entre 1 et 40 caractères.';
+    }
+    final String key = name.toLowerCase();
+    if (allCategories.any((String c) => c.toLowerCase() == key)) {
+      return 'Cette catégorie existe déjà.';
+    }
+    _customCategories.add(name);
+    notifyListeners();
+    _persist((DatabaseHelper db, int userId) => db.insertUserCategory(userId, name));
+    return null;
+  }
+
   String _selectedMonth = monthKeyOf(DateTime.now());
   String get selectedMonth => _selectedMonth;
 
@@ -51,10 +77,19 @@ class ExpenseProvider extends ChangeNotifier {
       final expenses = await db.expensesOf(userId);
       final budgetRows = await db.budgetsOf(userId);
       final nextId = await db.nextExpenseId();
+      // Les catégories personnalisées ne doivent jamais bloquer le chargement
+      // des dépenses et du budget : en cas d'échec, on continue sans elles.
+      List<String> custom = <String>[];
+      try {
+        custom = await db.userCategoriesOf(userId);
+      } catch (error) {
+        debugPrint('Catégories personnalisées indisponibles : $error');
+      }
       // Les lectures d'une session fermée ne doivent pas remplir la suivante.
       if (!identical(settings, _settings)) return;
 
       _expenses.addAll(expenses);
+      _customCategories.addAll(custom);
       for (final row in budgetRows) {
         final int year = row['year'] as int;
         final int month = row['month'] as int;
@@ -87,6 +122,7 @@ class ExpenseProvider extends ChangeNotifier {
     _expenses.clear();
     _budgets.clear();
     _categoryBudgets.clear();
+    _customCategories.clear();
     _settings = ExpenseSettings();
     _selectedMonth = monthKeyOf(DateTime.now());
     _nextId = 1;
