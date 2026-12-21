@@ -4,11 +4,21 @@ import 'package:provider/provider.dart';
 import '../../models/chat_message.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/expense_provider.dart';
+import '../../services/budget_planner_service.dart';
+import '../../services/chatbot_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/brand_logo.dart';
+import '../../widgets/chat/plan_card.dart';
+import '../../widgets/chat/suggestion_chips.dart';
 
-/// Assistant conversationnel branché sur le backend RAG (documents).
+/// Mention des réponses de l'assistant en ligne.
+const String kGeminiLabel =
+    'Réponse générée par IA (Gemini) · conseils généraux, peut contenir '
+    'des erreurs';
+
+/// Assistant : moteur local (chiffres, budget) + assistant en ligne
+/// optionnel (backend RAG + Gemini) pour les conseils. Voir ChatProvider.
 class ChatbotScreen extends StatefulWidget {
   const ChatbotScreen({super.key});
 
@@ -24,7 +34,12 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     'Où en est mon budget ce mois-ci ?',
     'Comment économiser sur mes courses ?',
     'Combien mettre de côté chaque mois ?',
+    'Combien j\'ai dépensé en transport ce mois ?',
+    'J\'ai un budget de 2000 MAD, aide-moi à le répartir',
   ];
+
+  /// Longueur maximale d'une question.
+  static const int maxLength = 300;
 
   @override
   void dispose() {
@@ -40,12 +55,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   /// Envoie directement une question (champ de saisie ou suggestion).
+  /// Les totaux éventuellement envoyés en ligne sont ceux du mois compris
+  /// dans la question (calculés par ChatProvider).
   void _sendText(String question) {
-    final ExpenseProvider expenses = context.read<ExpenseProvider>();
-    context.read<ChatProvider>().sendMessage(
-          question,
-          stats: expenses.chatStatsFor(expenses.selectedMonth),
-        );
+    context.read<ChatProvider>().sendMessage(question);
     controller.clear();
   }
 
@@ -107,14 +120,17 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         // Liste inversée : le dernier message reste collé au champ.
         // Une bulle « réfléchit… » est affichée pendant l'attente.
         final bool typing = chat.isLoading;
-        final List<ChatMessage> messages = chat.messages.reversed.toList();
+        final List<ChatMessage> messages = chat.messages;
         return ListView.builder(
+          key: const Key('chat-list'),
           reverse: true,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           itemCount: messages.length + (typing ? 1 : 0),
           itemBuilder: (BuildContext context, int index) {
             if (typing && index == 0) return const _TypingBubble();
-            return _bubble(messages[index - (typing ? 1 : 0)]);
+            // Liste inversée : on retrouve l'index réel du message.
+            final int i = messages.length - 1 - (index - (typing ? 1 : 0));
+            return _bubble(chat, i, messages[i]);
           },
         );
       },
@@ -152,11 +168,18 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Seuls les totaux du mois affiché sont envoyés à '
-              'l’assistant, jamais le détail de tes dépenses.',
+            Text(
+              context.watch<ChatProvider>().onlineEnabled
+                  ? 'Chiffres calculés sur ton téléphone (simulation locale). '
+                        'Assistant en ligne activé : pour les conseils, ta '
+                        'question et les totaux du mois sont envoyés à Gemini, '
+                        'jamais le détail de tes dépenses.'
+                  : 'Chiffres calculés sur ton téléphone (simulation locale). '
+                        'Assistant en ligne (Gemini) désactivé : rien n’est '
+                        'envoyé. Active-le dans Paramètres pour les conseils.',
+              key: const Key('chat-privacy-note'),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 10.5,
                 height: 1.5,
                 color: AppColors.muted,
@@ -170,6 +193,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               children: <Widget>[
                 for (final String question in _suggestions)
                   ActionChip(
+                    key: ValueKey<String>('suggestion-$question'),
                     label: Text(
                       question,
                       style: const TextStyle(
@@ -194,7 +218,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   /// Une bulle de la conversation (utilisateur à droite, assistant à gauche).
-  Widget _bubble(ChatMessage message) {
+  /// Sous chaque réponse : sa mention (simulation locale ou IA), puis les
+  /// exemples cliquables (dernier message) et la carte de budget.
+  Widget _bubble(ChatProvider chat, int index, ChatMessage message) {
     final bool isUser = message.isUser;
     if (isUser) {
       return Align(
@@ -246,38 +272,94 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             child: BrandLogo(size: 26),
           ),
           Flexible(
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 10, right: 40),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                  bottomRight: Radius.circular(16),
-                ),
-                border: Border.all(color: AppColors.line),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: AppColors.ink.withAlpha(10),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Container(
+                    margin: const EdgeInsets.only(right: 40),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(4),
+                        topRight: Radius.circular(16),
+                        bottomLeft: Radius.circular(16),
+                        bottomRight: Radius.circular(16),
+                      ),
+                      border: Border.all(color: AppColors.line),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: AppColors.ink.withAlpha(10),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      message.text,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                        color: AppColors.ink,
+                      ),
+                    ),
                   ),
+                  const SizedBox(height: 3),
+                  Text(
+                    message.source == ChatSource.gemini
+                        ? kGeminiLabel
+                        : kSimulationLabel,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  if (message.plan != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    _planCard(chat, index, message),
+                  ],
+                  if (message.suggestions.isNotEmpty &&
+                      index == chat.messages.length - 1) ...<Widget>[
+                    const SizedBox(height: 8),
+                    SuggestionChips(
+                      suggestions: message.suggestions,
+                      onSelected: _sendText,
+                    ),
+                  ],
                 ],
-              ),
-              child: Text(
-                message.text,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.5,
-                  color: AppColors.ink,
-                ),
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Carte de planification : active si c'est la proposition en attente.
+  Widget _planCard(ChatProvider chat, int index, ChatMessage message) {
+    final ExpenseProvider expenses = context.watch<ExpenseProvider>();
+    final BudgetPlan? pending = chat.local.pendingPlan;
+    final bool active = index == chat.pendingIndex && pending != null;
+    final BudgetPlan plan = active ? pending : message.plan!;
+    return PlanCard(
+      plan: plan,
+      active: active,
+      status: chat.planStatus[index],
+      currentMonthlyBudget: expenses.hasBudget(plan.month)
+          ? expenses.budgetFor(plan.month)
+          : null,
+      existingLimits: expenses.categoryBudgetsFor(plan.month).length,
+      replaceMonthly: chat.replaceMonthly,
+      onReplaceMonthlyChanged: chat.setReplaceMonthly,
+      onAdjust: chat.adjustPlan,
+      onConfirm: chat.confirmPlan,
+      onCancel: chat.cancelPlan,
+      busy: chat.saving,
     );
   }
 
@@ -315,6 +397,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     child: TextField(
                       key: const Key('chat-input'),
                       controller: controller,
+                      maxLength: maxLength,
                       minLines: 1,
                       maxLines: 4,
                       textInputAction: TextInputAction.send,
@@ -324,6 +407,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                         color: AppColors.ink,
                       ),
                       decoration: InputDecoration(
+                        counterText: '',
                         hintText: 'Pose ta question…',
                         hintStyle: const TextStyle(
                           fontSize: 13,
@@ -352,7 +436,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     height: 44,
                     child: IconButton.filled(
                       key: const Key('chat-send'),
-                      onPressed: chat.isLoading ? null : _send,
+                      onPressed: chat.isLoading || chat.saving ? null : _send,
                       icon: const Icon(Icons.arrow_upward_rounded, size: 20),
                       style: IconButton.styleFrom(
                         backgroundColor: AppColors.blue,

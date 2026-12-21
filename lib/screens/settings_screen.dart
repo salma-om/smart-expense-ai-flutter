@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../widgets/assistant_settings_panel.dart';
 import '../widgets/budget_panel.dart';
+import '../widgets/category_limits_panel.dart';
 import '../widgets/expense_icon.dart';
 import '../widgets/rule_dictionary.dart';
 import '../widgets/settings_ui.dart';
@@ -57,6 +59,10 @@ class SettingsScreen extends StatelessWidget {
                       ? provider.budgetFor(month)
                       : null,
                 ),
+                // Limites par catégorie (Assistant) : rien si aucune limite.
+                CategoryLimitsPanel(month: month),
+                // Assistant en ligne (Gemini) : désactivé par défaut.
+                const AssistantSettingsPanel(),
                 const SizedBox(height: 26),
                 RuleDictionary(settings: settings),
                 const SizedBox(height: 18),
@@ -99,7 +105,7 @@ class SettingsScreen extends StatelessWidget {
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
-                        'Catégorisation par mots-clés : simulation locale. Aucun modèle IA réel n’est exécuté.',
+                        'Les règles que tu ajoutes ou modifies passent avant l’IA locale. Sans modèle IA installé, les règles servent de suggestion par mots-clés (simulation locale).',
                         style: uiText(10, color: muted, height: 1.6),
                       ),
                     ),

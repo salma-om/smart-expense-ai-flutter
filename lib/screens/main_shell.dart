@@ -227,12 +227,18 @@ class _BottomBar extends StatelessWidget {
                 child: Icon(icon, size: 20, color: color),
               ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
+              // Une seule ligne : le libellé rétrécit s'il manque de place
+              // (petits écrans, grand texte d'accessibilité).
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
                 ),
               ),
             ],
@@ -282,12 +288,16 @@ class _BottomBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'Ajouter',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: context.colors.muted,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Ajouter',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      color: context.colors.muted,
+                    ),
                   ),
                 ),
               ],

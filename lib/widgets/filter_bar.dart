@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/categories.dart';
 import '../providers/expense_provider.dart';
 import '../theme/app_theme.dart';
 
@@ -200,7 +199,7 @@ class _FilterBarState extends State<FilterBar> {
                       value: null,
                       child: Text('Toutes les catégories'),
                     ),
-                    for (final String c in kCategories)
+                    for (final String c in p.allCategories)
                       DropdownMenuItem<String?>(value: c, child: Text(c)),
                   ],
                   p.setCategory,

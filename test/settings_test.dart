@@ -29,6 +29,9 @@ class _PendingWrite extends Fake implements DatabaseHelper {
   Future<int> nextExpenseId() async => 1;
 
   @override
+  Future<List<String>> userCategoriesOf(int userId) async => [];
+
+  @override
   Future<void> saveBudget(int userId, int month, int year, double amount) {
     calls.add((userId, month, year, amount));
     return result.future;

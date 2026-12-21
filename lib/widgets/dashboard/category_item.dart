@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../../models/category_total.dart';
+import '../../services/expense_calculator.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
+import '../category_limit_badge.dart';
 import 'panel.dart';
 import 'section_header.dart';
 
 class CategoryRow extends StatelessWidget {
   final CategoryTotal data; 
 
-  const CategoryRow({super.key, required this.data});
+  /// Limite de la catégorie (planification du budget), ou null.
+  final CategoryLimitStatus? limit;
+
+  const CategoryRow({super.key, required this.data, this.limit});
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +97,10 @@ class CategoryRow extends StatelessWidget {
                     valueColor: AlwaysStoppedAnimation<Color>(color),
                   ),
                 ),
+                if (limit != null) ...<Widget>[
+                  const SizedBox(height: 5),
+                  CategoryLimitBadge(status: limit!),
+                ],
               ],
             ),
           ),
@@ -109,12 +118,16 @@ class TopCategoriesCard extends StatelessWidget {
   final String monthLabel; // « Décembre 2026 »
   final VoidCallback? onSeeAll; // vers Statistiques
 
+  /// Limites par catégorie du mois (catégorie -> état), vide par défaut.
+  final Map<String, CategoryLimitStatus> limits;
+
   const TopCategoriesCard({
     super.key,
     required this.categories,
     required this.total,
     required this.monthLabel,
     this.onSeeAll,
+    this.limits = const <String, CategoryLimitStatus>{},
   });
 
   @override
@@ -149,7 +162,10 @@ class TopCategoriesCard extends StatelessWidget {
                   children: <Widget>[
                     for (int i = 0; i < categories.length; i++) ...<Widget>[
                       if (i > 0) const SizedBox(height: 2),
-                      CategoryRow(data: categories[i]),
+                      CategoryRow(
+                        data: categories[i],
+                        limit: limits[categories[i].category],
+                      ),
                     ],
                     const SizedBox(height: 6),
                     const Divider(height: 1, color: AppColors.divider),

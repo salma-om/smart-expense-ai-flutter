@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import '../models/category_budget.dart';
 import '../models/expense.dart';
 
 
@@ -24,7 +25,11 @@ class DatabaseHelper {
     final String path = join(await getDatabasesPath(), _fileName);
     return openDatabase(
       path,
-      version: 1,
+      // Version 2 (chatbot) : table category_budgets.
+      // Version 2 (IA) : table user_categories. Les deux branches avaient
+      // choisi « 2 » : la version 3 crée les deux tables (IF NOT EXISTS),
+      // quelle que soit la version 2 déjà installée.
+      version: 3,
       // Clés étrangères : actives à chaque ouverture (pas seulement à la 1re).
       onConfigure: (Database db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (Database db, int version) async {
@@ -64,9 +69,73 @@ class DatabaseHelper {
             user_id INTEGER NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
           )''');
+        await _createCategoryBudgets(db);
+        await _createUserCategories(db);
+      },
+      // Base existante : on AJOUTE seulement les tables manquantes.
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 3) {
+          await _createCategoryBudgets(db);
+          await _createUserCategories(db);
+        }
       },
     );
   }
+
+  /// Catégories personnalisées (ex. « Animaux » suggérée par l'IA puis
+  /// confirmée par l'utilisateur). Les 14 catégories de base restent fixes.
+  static Future<void> _createUserCategories(Database db) => db.execute('''
+        CREATE TABLE IF NOT EXISTS user_categories (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL,
+          name TEXT NOT NULL COLLATE NOCASE,
+          created_at TEXT NOT NULL,
+          UNIQUE (user_id, name),
+          FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )''');
+
+  // ---------------------------------------------------------------------------
+  // Catégories personnalisées
+  // ---------------------------------------------------------------------------
+
+  Future<List<String>> userCategoriesOf(int userId) async {
+    final Database db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'user_categories',
+      columns: <String>['name'],
+      where: 'user_id = ?',
+      whereArgs: <Object>[userId],
+      orderBy: 'id',
+    );
+    return <String>[for (final Map<String, Object?> r in rows) r['name']! as String];
+  }
+
+  Future<void> insertUserCategory(int userId, String name) async {
+    final Database db = await database;
+    await db.insert(
+      'user_categories',
+      <String, Object>{
+        'user_id': userId,
+        'name': name,
+        'created_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  /// Limites par catégorie : une seule par (utilisateur, mois, année,
+  /// catégorie).
+  static Future<void> _createCategoryBudgets(Database db) => db.execute('''
+          CREATE TABLE IF NOT EXISTS category_budgets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            month INTEGER NOT NULL,
+            year INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            limit_mad REAL NOT NULL,
+            UNIQUE (user_id, month, year, category),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+          )''');
 
   // ---------------------------------------------------------------------------
   // Utilisateurs et authentification
@@ -272,6 +341,59 @@ class DatabaseHelper {
     final Database db = await database;
     await db.delete(
       'budgets',
+      where: 'user_id = ? AND month = ? AND year = ?',
+      whereArgs: <Object>[userId, month, year],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Limites par catégorie (planification du budget, après confirmation)
+  // ---------------------------------------------------------------------------
+
+  /// Limites de [userId] : lignes {month, year, category, limit_mad}.
+  Future<List<Map<String, dynamic>>> categoryBudgetsOf(int userId) async {
+    final Database db = await database;
+    return db.query(
+      'category_budgets',
+      columns: <String>['month', 'year', 'category', 'limit_mad'],
+      where: 'user_id = ?',
+      whereArgs: <Object>[userId],
+      orderBy: 'year, month, category',
+    );
+  }
+
+  /// Remplace TOUTES les limites du mois par [budgets], en une transaction
+  /// (soit tout est enregistré, soit rien).
+  Future<void> saveCategoryBudgets(
+    int userId,
+    int month,
+    int year,
+    List<CategoryBudget> budgets,
+  ) async {
+    final Database db = await database;
+    await db.transaction((Transaction txn) async {
+      await txn.delete(
+        'category_budgets',
+        where: 'user_id = ? AND month = ? AND year = ?',
+        whereArgs: <Object>[userId, month, year],
+      );
+      for (final CategoryBudget b in budgets) {
+        await txn.insert('category_budgets', <String, Object>{
+          'user_id': userId,
+          'month': month,
+          'year': year,
+          'category': b.category,
+          'limit_mad': b.limitMad,
+        });
+      }
+    });
+  }
+
+  /// Supprime les limites du mois.
+  Future<void> deleteCategoryBudgets(int userId, int month, int year) async {
+    final Database db = await database;
+    await db.delete(
+      'category_budgets',
       where: 'user_id = ? AND month = ? AND year = ?',
       whereArgs: <Object>[userId, month, year],
     );

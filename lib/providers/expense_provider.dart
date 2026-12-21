@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import '../data/categories.dart';
 import '../data/database_helper.dart';
 import '../data/expense_settings.dart';
 import '../models/budget_status.dart';
+import '../models/category_budget.dart';
 import '../models/category_total.dart';
 import '../models/expense.dart';
 import '../models/month_summary.dart';
-import '../utils/dashboard_helpers.dart';
+import '../models/stats_models.dart';
+import '../services/chat_stats.dart';
 
 
 class ExpenseProvider extends ChangeNotifier {
@@ -26,6 +29,31 @@ class ExpenseProvider extends ChangeNotifier {
   // Les règles personnalisées appartiennent à la session, sans table dédiée.
   ExpenseSettings _settings = ExpenseSettings();
   ExpenseSettings get settings => _settings;
+
+  // Catégories créées par l'utilisateur (table user_categories).
+  final List<String> _customCategories = <String>[];
+  List<String> get customCategories => List<String>.unmodifiable(_customCategories);
+
+  /// Les 14 catégories de base suivies des catégories personnalisées.
+  List<String> get allCategories =>
+      <String>[...kCategories, ..._customCategories];
+
+  /// Ajoute une catégorie (après confirmation de l'utilisateur).
+  /// Retourne un message d'erreur, ou null si tout va bien.
+  String? addCustomCategory(String raw) {
+    final String name = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty || name.length > 40) {
+      return 'Le nom doit contenir entre 1 et 40 caractères.';
+    }
+    final String key = name.toLowerCase();
+    if (allCategories.any((String c) => c.toLowerCase() == key)) {
+      return 'Cette catégorie existe déjà.';
+    }
+    _customCategories.add(name);
+    notifyListeners();
+    _persist((DatabaseHelper db, int userId) => db.insertUserCategory(userId, name));
+    return null;
+  }
 
   String _selectedMonth = monthKeyOf(DateTime.now());
   String get selectedMonth => _selectedMonth;
@@ -49,10 +77,19 @@ class ExpenseProvider extends ChangeNotifier {
       final expenses = await db.expensesOf(userId);
       final budgetRows = await db.budgetsOf(userId);
       final nextId = await db.nextExpenseId();
+      // Les catégories personnalisées ne doivent jamais bloquer le chargement
+      // des dépenses et du budget : en cas d'échec, on continue sans elles.
+      List<String> custom = <String>[];
+      try {
+        custom = await db.userCategoriesOf(userId);
+      } catch (error) {
+        debugPrint('Catégories personnalisées indisponibles : $error');
+      }
       // Les lectures d'une session fermée ne doivent pas remplir la suivante.
       if (!identical(settings, _settings)) return;
 
       _expenses.addAll(expenses);
+      _customCategories.addAll(custom);
       for (final row in budgetRows) {
         final int year = row['year'] as int;
         final int month = row['month'] as int;
@@ -64,12 +101,28 @@ class ExpenseProvider extends ChangeNotifier {
     } catch (error) {
       debugPrint('Chargement SQLite impossible : $error');
     }
+    // Limites par catégorie (chatbot) : lecture SÉPARÉE, pour qu'un échec
+    // ne bloque jamais le chargement des dépenses et des budgets.
+    try {
+      final categoryRows = await db.categoryBudgetsOf(userId);
+      if (identical(settings, _settings)) {
+        for (final row in categoryRows) {
+          final CategoryBudget b = CategoryBudget.fromRow(row);
+          (_categoryBudgets[b.month] ??= <String, double>{})[b.category] =
+              b.limitMad;
+        }
+      }
+    } catch (error) {
+      debugPrint('Limites par catégorie non chargées : $error');
+    }
     if (identical(settings, _settings)) notifyListeners();
   }
 
   void clear() {
     _expenses.clear();
     _budgets.clear();
+    _categoryBudgets.clear();
+    _customCategories.clear();
     _settings = ExpenseSettings();
     _selectedMonth = monthKeyOf(DateTime.now());
     _nextId = 1;
@@ -110,6 +163,10 @@ class ExpenseProvider extends ChangeNotifier {
 
   /// Budgets par mois, clé au format « 2026-12 ».
   final Map<String, double> _budgets = <String, double>{};
+
+  /// Limites par catégorie : mois « 2026-12 » -> (catégorie -> limite).
+  final Map<String, Map<String, double>> _categoryBudgets =
+      <String, Map<String, double>>{};
 
   /// Compteur d'identifiants : remplace l'AUTOINCREMENT de la base de données.
   int _nextId = 1;
@@ -301,6 +358,59 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
+  // Limites par catégorie — écrites par le chatbot APRÈS confirmation
+  // ---------------------------------------------------------------------------
+
+  /// Toutes les limites (vue non modifiable) : mois -> (catégorie -> limite).
+  Map<String, Map<String, double>> get categoryBudgets =>
+      Map<String, Map<String, double>>.unmodifiable(<String, Map<String, double>>{
+        for (final MapEntry<String, Map<String, double>> e
+            in _categoryBudgets.entries)
+          e.key: Map<String, double>.unmodifiable(e.value),
+      });
+
+  /// Limites du mois [monthKey] (catégorie -> limite), vide si aucune.
+  Map<String, double> categoryBudgetsFor(String monthKey) =>
+      Map<String, double>.unmodifiable(
+        _categoryBudgets[monthKey] ?? const <String, double>{},
+      );
+
+  /// Remplace toutes les limites du mois [monthKey] par [budgets].
+  /// Comme setBudget : on attend SQLite avant de mettre l'écran à jour.
+  Future<void> saveCategoryBudgets(
+    String monthKey,
+    List<CategoryBudget> budgets,
+  ) async {
+    final DatabaseHelper? db = _db;
+    if (db != null) {
+      final int? userId = _userId;
+      if (userId == null) throw StateError('Session fermée');
+      final settings = _settings;
+      final parts = _monthParts(monthKey);
+      await db.saveCategoryBudgets(userId, parts.month, parts.year, budgets);
+      if (!identical(settings, _settings)) return;
+    }
+    if (budgets.isEmpty) {
+      _categoryBudgets.remove(monthKey);
+    } else {
+      _categoryBudgets[monthKey] = <String, double>{
+        for (final CategoryBudget b in budgets) b.category: b.limitMad,
+      };
+    }
+    notifyListeners();
+  }
+
+  /// Supprime les limites par catégorie du mois [monthKey].
+  void deleteCategoryBudgets(String monthKey) {
+    if (_categoryBudgets.remove(monthKey) != null) {
+      notifyListeners();
+      final ({int year, int month}) parts = _monthParts(monthKey);
+      _persist((DatabaseHelper db, int userId) =>
+          db.deleteCategoryBudgets(userId, parts.month, parts.year));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Calculs du tableau de bord — aucun calcul dans les widgets
   // ---------------------------------------------------------------------------
 
@@ -461,34 +571,13 @@ class ExpenseProvider extends ChangeNotifier {
 
   /// Statistiques du mois [monthKey] envoyées à l'assistant.
   /// Aucune description de dépense ne quitte l'appareil.
-  Map<String, dynamic> chatStatsFor(String monthKey) {
-    final String previousKey = DashboardHelpers.previousMonthKey(monthKey);
-    final bool withBudget = hasBudget(monthKey);
-    final List<CategoryTotal> categories = byCategory(monthKey);
-    final bool over = withBudget && isOverBudget(monthKey);
-    return <String, dynamic>{
-      'month_label': DashboardHelpers.monthLabel(monthKey),
-      'has_budget': withBudget,
-      'budget': budgetFor(monthKey),
-      'spent': spentIn(monthKey),
-      'remaining': withBudget ? remaining(monthKey) : 0.0,
-      'per_day': dailyEstimate(monthKey),
-      'expense_count': inMonth(monthKey).length,
-      'percent_used': percentUsed(monthKey) * 100,
-      'is_over': over,
-      'overspend': over ? overspendAmount(monthKey) : 0.0,
-      'previous_month_label': DashboardHelpers.monthLabel(previousKey),
-      'previous_month_spent': spentIn(previousKey),
-      'previous_month_categories': <Map<String, dynamic>>[
-        for (final CategoryTotal c in byCategory(previousKey))
-          <String, dynamic>{'category': c.category, 'amount': c.amountMad},
-      ],
-      'categories': <Map<String, dynamic>>[
-        for (final CategoryTotal c in categories)
-          <String, dynamic>{'category': c.category, 'amount': c.amountMad},
-      ],
-    };
-  }
+  /// Les chiffres viennent d'expense_calculator (mêmes calculs que
+  /// l'écran Statistiques) : voir services/chat_stats.dart.
+  Map<String, dynamic> chatStatsFor(String monthKey) => buildChatStats(
+    allExpenses,
+    StatsPeriod.fromKey(monthKey),
+    budget: hasBudget(monthKey) ? budgetFor(monthKey) : null,
+  );
 
   /// Résumés des [count] derniers mois (mois courant inclus), du plus ancien
   /// au plus récent. Utilisé par le graphique d'évolution.

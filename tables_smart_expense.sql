@@ -33,3 +33,16 @@ CREATE TABLE IF NOT EXISTS user_session (
   user_id INTEGER NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+-- Version 2 (chatbot local) : limites par catégorie, créées seulement
+-- après confirmation de l'utilisateur.
+CREATE TABLE IF NOT EXISTS category_budgets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  month INTEGER NOT NULL,
+  year INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  limit_mad REAL NOT NULL,
+  UNIQUE (user_id, month, year, category),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);

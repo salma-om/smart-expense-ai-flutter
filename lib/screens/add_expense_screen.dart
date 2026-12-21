@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/categories.dart';
+import '../ml/category_ai.dart';
+import '../ml/category_suggestion.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../theme/app_theme.dart';
@@ -40,8 +43,15 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   // Message d'erreur affiché sous les champs (null = pas d'erreur).
   String? errorMessage;
 
-  // Liste des catégories (source unique, partagée avec le filtre).
-  final List<String> categories = kCategories;
+  // Catégories de base + catégories créées par l'utilisateur.
+  List<String> get categories => context.read<ExpenseProvider>().allCategories;
+
+  // Suggestion de l'IA locale (LLM + lexique), calculée après une pause
+  // dans la saisie pour ne pas solliciter le modèle à chaque lettre.
+  CategorySuggestion? aiSuggestion;
+  bool aiLoading = false;
+  Timer? _aiDebounce;
+  int _aiRequest = 0;
 
   /// Mode modification (une dépense a été fournie).
   bool get isEditing => widget.expense != null;
@@ -66,7 +76,128 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       // Une catégorie enregistrée peut différer des règles de cette session.
       isManualCategory =
           selectedCategory != null && selectedCategory != suggestedCategory;
+      // Après le premier affichage (setState interdit dans initState).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scheduleAi(expense.description, delay: Duration.zero);
+      });
     }
+    // Charge le modèle puis lui fait lire les consignes à l'avance, pendant
+    // que l'utilisateur tape, pour que la première suggestion soit rapide.
+    final List<String> cats = categories;
+    unawaited(CategoryAi.instance.prime(cats).then((_) {
+      if (mounted) setState(() {});
+    }));
+  }
+
+  // ==============================
+  // SUGGESTION IA
+  // ==============================
+  void _scheduleAi(String description, {Duration? delay}) {
+    _aiDebounce?.cancel();
+    final String text = description.trim();
+    if (text.length < 2) {
+      setState(() {
+        aiSuggestion = null;
+        aiLoading = false;
+      });
+      return;
+    }
+    _aiDebounce = Timer(
+      delay ?? const Duration(milliseconds: 900),
+      () => _askAi(text),
+    );
+  }
+
+  Future<void> _askAi(String text) async {
+    final int request = ++_aiRequest;
+    final ExpenseProvider provider = context.read<ExpenseProvider>();
+    // Une règle définie par l'utilisateur prime sur l'IA (choix explicite).
+    final String? ruled = provider.settings.suggestFromUserRules(text);
+    if (ruled != null) {
+      setState(() {
+        aiLoading = false;
+        aiSuggestion = CategorySuggestion(
+          kind: SuggestionKind.existing,
+          source: SuggestionSource.rules,
+          category: ruled,
+        );
+        suggestedCategory = ruled;
+        if (!isManualCategory) selectedCategory = ruled;
+      });
+      return;
+    }
+    setState(() => aiLoading = true);
+    final CategorySuggestion result = await CategoryAi.instance.suggest(
+      text,
+      provider.allCategories,
+      rulesFallback: provider.settings.suggestCategory,
+    );
+    // Une réponse arrivée après une nouvelle frappe est ignorée.
+    if (!mounted || request != _aiRequest) return;
+    setState(() {
+      aiLoading = false;
+      aiSuggestion = result;
+      suggestedCategory =
+          result.kind == SuggestionKind.existing ? result.category : null;
+      if (!isManualCategory) selectedCategory = suggestedCategory;
+    });
+  }
+
+  /// Crée la catégorie (après confirmation) et la sélectionne.
+  void _createCategory(String name) {
+    final ExpenseProvider provider = context.read<ExpenseProvider>();
+    final String? error = provider.addCustomCategory(name);
+    if (error != null) {
+      setState(() => errorMessage = error);
+      return;
+    }
+    final String created = provider.allCategories.last;
+    setState(() {
+      selectedCategory = created;
+      suggestedCategory = created;
+      isManualCategory = false;
+      errorMessage = null;
+      aiSuggestion = CategorySuggestion(
+        kind: SuggestionKind.existing,
+        source: aiSuggestion?.source ?? SuggestionSource.llm,
+        category: created,
+      );
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Catégorie « $created » créée.')),
+    );
+  }
+
+  /// Laisse l'utilisateur modifier le nom proposé avant de créer.
+  Future<void> _renameAndCreate(String proposed) async {
+    final TextEditingController controller =
+        TextEditingController(text: proposed);
+    final String? name = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('Nom de la nouvelle catégorie'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(hintText: 'Ex. Animaux'),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Créer'),
+          ),
+        ],
+      ),
+    );
+    // Pas de dispose() ici : l'animation de fermeture du dialogue utilise
+    // encore le contrôleur ; il sera libéré par le ramasse-miettes.
+    if (name != null && name.isNotEmpty && mounted) _createCategory(name);
   }
 
   // ==============================
@@ -197,6 +328,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   // ==============================
   @override
   void dispose() {
+    _aiDebounce?.cancel();
     descriptionController.dispose();
     amountController.dispose();
     super.dispose();
@@ -309,26 +441,62 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
   }
 
-  /// Carte de suggestion : catégorie proposée par les mots-clés.
-  /// Recalculée à chaque frappe, en ajout COMME en modification.
+  /// Carte de suggestion : IA locale (LLM + lexique), sinon mots-clés.
+  /// Recalculée après chaque pause de saisie, en ajout COMME en modification.
   Widget _suggestionCard() {
-    final String heading = suggestedCategory ?? 'Aucune règle reconnue';
+    final CategorySuggestion? ai = aiSuggestion;
+    final bool isNew = ai?.kind == SuggestionKind.newCategory;
+    final bool isUnknown = ai?.kind == SuggestionKind.unknown;
+    final String newName = isNew ? ai!.category! : '';
 
+    String heading;
     String message;
-    if (suggestedCategory != null) {
+    if (isNew) {
+      heading = 'Nouvelle catégorie suggérée : $newName';
+      message = 'Aucune de tes catégories ne correspond. Tu peux créer '
+          '« $newName », modifier son nom, ou choisir une catégorie '
+          'existante ci-dessous.';
+    } else if (isUnknown && ai!.source == SuggestionSource.rules) {
+      // Le lexique n'a rien reconnu : ce n'est PAS la description qui est
+      // en cause, c'est seulement que l'IA n'a pas (encore) répondu.
+      heading = 'Pas encore de suggestion';
+      message = CategoryAi.instance.isReady
+          ? 'L\'IA locale n\'a pas répondu à temps. Choisis une catégorie '
+              'ci-dessous ou retape la description.'
+          : 'L\'IA locale se charge encore. Choisis une catégorie ci-dessous '
+              'ou attends quelques secondes.';
+    } else if (isUnknown) {
+      heading = CategoryAi.unknownLabel;
+      message = 'Description insuffisante. Précise-la (ex. « Taxi vers la '
+          'fac ») ou choisis une catégorie manuellement.';
+    } else if (suggestedCategory != null) {
+      heading = suggestedCategory!;
       message = isManualCategory
           ? 'Suggestion : $suggestedCategory'
           : 'Suggestion automatique : $suggestedCategory';
     } else if (selectedCategory != null) {
-      message = 'Aucune règle reconnue. Catégorie retenue : $selectedCategory.';
+      heading = 'Aucune suggestion';
+      message = 'Catégorie retenue : $selectedCategory.';
     } else {
-      message = 'Saisis « Taxi », « Restaurant » ou « Livre » pour obtenir une '
-          'suggestion. Sinon, choisis une catégorie manuellement.';
+      heading = 'Aucune suggestion';
+      message = 'Décris ta dépense (ex. « Croquettes pour mon chat », '
+          '« Recharge inwi ») pour obtenir une suggestion.';
     }
 
     // La suggestion n'est pas la catégorie retenue : bouton pour l'appliquer.
-    final bool canApplySuggested =
-        suggestedCategory != null && selectedCategory != suggestedCategory;
+    final bool canApplySuggested = !isNew &&
+        suggestedCategory != null &&
+        selectedCategory != suggestedCategory;
+
+    final ButtonStyle buttonStyle = OutlinedButton.styleFrom(
+      foregroundColor: AppColors.blue,
+      backgroundColor: Colors.white,
+      side: const BorderSide(color: Color(0xFFD5E0FC)),
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+    );
 
     return Container(
       width: double.infinity,
@@ -341,25 +509,67 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          // En-tête retiré à la demande de l'utilisateur.
-          Text(
-            heading,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-              color: AppColors.ink,
-            ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  heading,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              if (aiLoading)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
-            message,
+            aiLoading ? 'Analyse par l\'IA…  $message' : message,
             style: const TextStyle(
               fontSize: 11,
               height: 1.7,
               color: Color(0xFF627594),
             ),
           ),
+          if (ai != null && !aiLoading) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              ai.source == SuggestionSource.llm &&
+                      CategoryAi.instance.modelName != null
+                  ? 'Source : ${ai.sourceLabel} (${CategoryAi.instance.modelName})'
+                  : 'Source : ${ai.sourceLabel}',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF8492A9)),
+            ),
+          ],
+          if (isNew) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: () => _createCategory(newName),
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: Text('Créer « $newName »'),
+                  style: buttonStyle,
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _renameAndCreate(newName),
+                  icon: const Icon(Icons.edit_rounded, size: 16),
+                  label: const Text('Modifier le nom'),
+                  style: buttonStyle,
+                ),
+              ],
+            ),
+          ],
           if (canApplySuggested) ...<Widget>[
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -371,20 +581,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               },
               icon: const Icon(Icons.check_rounded, size: 16),
               label: const Text('Utiliser cette catégorie'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.blue,
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFD5E0FC)),
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                textStyle: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(9),
-                ),
-              ),
+              style: buttonStyle,
             ),
           ],
         ],
@@ -518,6 +715,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             }
                             errorMessage = null;
                           });
+                          // Puis l'IA affine après une courte pause.
+                          _scheduleAi(value);
                         },
                         decoration: _input('Ex. Bus vers ENIAD'),
                       ),
@@ -660,21 +859,28 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
                 const SizedBox(height: 20),
 
-                // Note de bas de page.
-                const Row(
+                // Note de bas de page : dit honnêtement ce qui tourne.
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Icon(
+                    const Icon(
                       Icons.info_outline_rounded,
                       size: 14,
                       color: AppColors.muted,
                     ),
-                    SizedBox(width: 7),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Text(
-                        'Catégorisation par mots-clés. '
-                        'Aucun modèle IA réel n\'est exécuté.',
-                        style: TextStyle(
+                        CategoryAi.instance.isLoading
+                            ? 'Chargement de l\'IA locale… (environ 30 s, une '
+                                'fois par ouverture). En attendant : lexique.'
+                            : CategoryAi.instance.isReady
+                            ? 'Suggestion par IA locale '
+                                '(${CategoryAi.instance.modelName}), exécutée '
+                                'sur le téléphone, sans Internet.'
+                            : 'Modèle IA non chargé : suggestion par lexique '
+                                'et mots-clés (simulation locale).',
+                        style: const TextStyle(
                           fontSize: 10,
                           height: 1.6,
                           color: AppColors.muted,

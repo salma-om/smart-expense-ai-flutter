@@ -43,6 +43,10 @@ dependencies:
   fl_chart: ^1.3.2
   # Appels HTTP vers le backend RAG (FastAPI).
   http: ^1.2.0
+  # IA locale : LLM pré-entraîné (Qwen / Gemma, format GGUF) exécuté sur le
+  # téléphone via llama.cpp, sans Internet. Le modèle est copié par USB.
+  llamadart: ^0.35.0
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +73,8 @@ flutter:
   # Logo de marque affiché dans la barre du haut de toutes les pages.
   assets:
     - assets/branding/logo_app.png
+    # Lexique du RAG de catégorisation (français, darija, anglais, marques).
+    - assets/ml/lexique_categories.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

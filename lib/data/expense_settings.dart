@@ -12,26 +12,29 @@ class ExpenseSettings {
     }
   }
 
-  final _rules = <CategoryRule>[
-    const CategoryRule(keyword: 'taxi', category: 'Transport'),
-    const CategoryRule(keyword: 'bus', category: 'Transport'),
-    const CategoryRule(keyword: 'train', category: 'Transport'),
-    const CategoryRule(keyword: 'restaurant', category: 'Alimentation'),
-    const CategoryRule(keyword: 'café', category: 'Alimentation'),
-    const CategoryRule(keyword: 'courses', category: 'Alimentation'),
-    const CategoryRule(keyword: 'épicerie', category: 'Alimentation'),
-    const CategoryRule(keyword: 'pizza', category: 'Alimentation'),
-    const CategoryRule(keyword: 'livre', category: 'Études'),
-    const CategoryRule(keyword: 'cahier', category: 'Études'),
-    const CategoryRule(keyword: 'impression', category: 'Études'),
-    const CategoryRule(keyword: 'photocopie', category: 'Études'),
-    const CategoryRule(keyword: 'cinéma', category: 'Loisirs & sorties'),
-    const CategoryRule(keyword: 'sport', category: 'Loisirs & sorties'),
-    const CategoryRule(keyword: 'pharmacie', category: 'Santé'),
-    const CategoryRule(keyword: 'médecin', category: 'Santé'),
-    const CategoryRule(keyword: 'loyer', category: 'Logement & charges'),
-    const CategoryRule(keyword: 'internet', category: 'Téléphone & Internet'),
+  // Règles fournies par défaut avec l'application.
+  static const List<CategoryRule> defaultRules = <CategoryRule>[
+    CategoryRule(keyword: 'taxi', category: 'Transport'),
+    CategoryRule(keyword: 'bus', category: 'Transport'),
+    CategoryRule(keyword: 'train', category: 'Transport'),
+    CategoryRule(keyword: 'restaurant', category: 'Alimentation'),
+    CategoryRule(keyword: 'café', category: 'Alimentation'),
+    CategoryRule(keyword: 'courses', category: 'Alimentation'),
+    CategoryRule(keyword: 'épicerie', category: 'Alimentation'),
+    CategoryRule(keyword: 'pizza', category: 'Alimentation'),
+    CategoryRule(keyword: 'livre', category: 'Études'),
+    CategoryRule(keyword: 'cahier', category: 'Études'),
+    CategoryRule(keyword: 'impression', category: 'Études'),
+    CategoryRule(keyword: 'photocopie', category: 'Études'),
+    CategoryRule(keyword: 'cinéma', category: 'Loisirs & sorties'),
+    CategoryRule(keyword: 'sport', category: 'Loisirs & sorties'),
+    CategoryRule(keyword: 'pharmacie', category: 'Santé'),
+    CategoryRule(keyword: 'médecin', category: 'Santé'),
+    CategoryRule(keyword: 'loyer', category: 'Logement & charges'),
+    CategoryRule(keyword: 'internet', category: 'Téléphone & Internet'),
   ];
+
+  final _rules = <CategoryRule>[...defaultRules];
 
   // Les mots-clés devenus modifiables quittent le dictionnaire de secours
   // pour éviter de les réactiver après une suppression ou un renommage.
@@ -72,6 +75,22 @@ class ExpenseSettings {
   }
 
   void deleteRule(int index) => _rules.removeAt(index);
+
+  /// Seulement les règles visibles et modifiables par l'utilisateur
+  /// (page Paramètres). Elles priment sur l'IA : c'est un choix explicite.
+  ///
+  /// Les règles par défaut (« taxi », « sport »…) ne comptent pas : l'IA les
+  /// connaît déjà et décide mieux qu'elles. Seules les règles AJOUTÉES ou
+  /// MODIFIÉES par l'utilisateur passent avant l'IA.
+  String? suggestFromUserRules(String description) => dictionary.suggestCategory(
+        description,
+        rules: _rules.where(
+          (CategoryRule r) => !defaultRules.any(
+            (CategoryRule d) =>
+                d.keyword == r.keyword && d.category == r.category,
+          ),
+        ),
+      );
 
   String? suggestCategory(String description) => dictionary.suggestCategory(
     description,

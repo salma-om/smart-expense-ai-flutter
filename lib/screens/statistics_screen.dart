@@ -6,10 +6,12 @@ import '../models/expense.dart';
 import '../models/stats_models.dart';
 import '../providers/expense_provider.dart';
 import '../services/chart_data.dart';
+import '../services/expense_calculator.dart';
 import '../services/stats_calculator.dart';
 import '../services/stats_insights.dart';
 import '../theme/app_theme.dart';
 import '../utils/dashboard_helpers.dart';
+import '../widgets/category_limit_badge.dart';
 import '../widgets/dashboard/month_selector.dart';
 import '../widgets/dashboard/panel.dart';
 import '../widgets/dashboard/section_header.dart';
@@ -71,6 +73,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       months: _trendMonths,
     );
     final String? trendCategory = _pickTrendCategory(trendChoices, categories);
+    // Limites par catégorie (Assistant) : mêmes calculs que le chatbot.
+    final List<CategoryLimitStatus> limits = categoryLimitStatuses(
+      all,
+      period,
+      provider.categoryBudgetsFor(_monthKey),
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -119,6 +127,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     isOver: isOverBudget(total, budget),
                     onOpenSettings: widget.onOpenSettings,
                   ),
+                  if (limits.any((CategoryLimitStatus s) => s.isOver))
+                    ...<Widget>[
+                      const SizedBox(height: 12),
+                      CategoryLimitsAlert(statuses: limits),
+                    ],
                   if (categories.isNotEmpty && largest != null) ...<Widget>[
                     const SizedBox(height: 12),
                     StatsHighlights(
@@ -130,6 +143,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   CategoryTotalsCard(
                     categories: categories,
                     total: total,
+                    limits: <String, CategoryLimitStatus>{
+                      for (final CategoryLimitStatus s in limits) s.category: s,
+                    },
                     onCategoryTap: (String category) => showCategoryExpenses(
                       context,
                       category: category,

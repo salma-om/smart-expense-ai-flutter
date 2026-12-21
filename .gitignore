@@ -68,3 +68,8 @@ app.*.map.json
 *.keystore
 *.jks
 key.properties
+
+# Modèles IA (plusieurs Go) : jamais dans Git, copiés par USB.
+*.gguf
+*.litertlm
+/models/

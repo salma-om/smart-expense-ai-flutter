@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/category_total.dart';
+import '../../services/expense_calculator.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/dashboard_helpers.dart';
 import '../dashboard/category_item.dart';
@@ -13,11 +14,15 @@ class CategoryTotalsCard extends StatelessWidget {
   final double total;
   final ValueChanged<String>? onCategoryTap; 
 
+  /// Limites par catégorie du mois (catégorie -> état), vide par défaut.
+  final Map<String, CategoryLimitStatus> limits;
+
   const CategoryTotalsCard({
     super.key,
     required this.categories,
     required this.total,
     this.onCategoryTap,
+    this.limits = const <String, CategoryLimitStatus>{},
   });
 
   @override
@@ -42,7 +47,10 @@ class CategoryTotalsCard extends StatelessWidget {
                   ? null
                   : () => onCategoryTap!(category.category),
               borderRadius: BorderRadius.circular(10),
-              child: CategoryRow(data: category),
+              child: CategoryRow(
+                data: category,
+                limit: limits[category.category],
+              ),
             ),
           const SizedBox(height: 6),
           const Divider(height: 1, color: AppColors.divider),

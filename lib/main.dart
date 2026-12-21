@@ -23,7 +23,9 @@ void main() {
         ),
         // Assistant RAG : parle au backend FastAPI.
         ChangeNotifierProvider<ChatProvider>(
-          create: (_) => ChatProvider(apiService: ChatApiService()),
+          // Moteur local (chiffres, budget) + assistant en ligne optionnel.
+          create: (_) =>
+              ChatProvider(apiService: ChatApiService(), expenses: expenses),
         ),
       ],
       child: const SmartExpenseApp(),
