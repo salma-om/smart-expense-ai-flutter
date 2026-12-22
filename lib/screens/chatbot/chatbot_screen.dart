@@ -22,6 +22,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   /// Questions proposées dès l'ouverture de l'assistant.
   static const List<String> _suggestions = <String>[
     'Où en est mon budget ce mois-ci ?',
+    'Répartis mon budget par catégorie',
     'Comment économiser sur mes courses ?',
     'Combien mettre de côté chaque mois ?',
   ];

@@ -1,6 +1,7 @@
 """Génération de la réponse : données chiffrées + extraits, envoyés à Gemini."""
 
 from app.config import settings
+from app.services.budget_plan import allocation_block
 from app.services.http_gemini import post_json
 
 CHAT_URL = (
@@ -9,7 +10,8 @@ CHAT_URL = (
 )
 
 INSTRUCTIONS = """Tu es SmartExpense AI, un assistant qui aide les étudiants à gérer leur budget.
-Réponds en français, simplement, en trois phrases maximum.
+Réponds en français, simplement, en trois phrases maximum (la liste des
+enveloppes d'une répartition ne compte pas dans cette limite).
 Tu réponds uniquement aux questions sur SmartExpense AI et sur la gestion d'un budget étudiant.
 Pour toute autre question, même si tu connais la réponse (culture générale, actualité, code, etc.),
 ne réponds pas au fond : dis en une phrase que tu es l'assistant budget de SmartExpense AI
@@ -20,6 +22,10 @@ Si la question porte sur les dépenses de l'utilisateur et que DONNÉES est vide
 réponds que tu n'as pas accès à ses données personnelles.
 Pour les conseils, utilise les EXTRAITS fournis et ignore ceux hors sujet.
 Ne calcule et n'invente jamais de montant financier.
+Si une section PROPOSITION DE RÉPARTITION est fournie, recopie ses catégories,
+montants et pourcentages tels quels, regroupés par niveau de priorité du plus
+essentiel au moins essentiel, sans recalculer ni arrondir, et précise en une
+phrase que c'est une suggestion non enregistrée dans l'application.
 Si les informations sont insuffisantes, dis-le.
 Donne des conseils généraux, pas un conseil financier professionnel."""
 
@@ -76,6 +82,10 @@ def generate_answer(question, context, stats=None):
         if stats_block
         else ""
     )
+    # Répartition chiffrée demandée : calculée ici, jamais par le modèle.
+    plan_section = allocation_block(question, stats)
+    if plan_section:
+        plan_section += "\n"
     response = post_json(
         CHAT_URL,
         {
@@ -87,6 +97,7 @@ def generate_answer(question, context, stats=None):
                         {
                             "text": (
                                 f"{data_section}"
+                                f"{plan_section}"
                                 f"EXTRAITS DES DOCUMENTS\n{context}\n\n"
                                 f"QUESTION\n{question}"
                             ),
